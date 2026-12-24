@@ -8,6 +8,7 @@ import { fridgeScreen } from './screens/fridge.js';
 import { historyScreen } from './screens/history.js';
 import { finishedScreen } from './screens/finished.js';
 import { setupScreen } from './screens/setup.js';
+import { startUpdates, restartIfReady } from './update.js';
 
 const SCREENS = { today: todayScreen, exercise: exerciseScreen, progress: progressScreen, history: historyScreen, finished: finishedScreen, fridge: fridgeScreen, setup: setupScreen };
 const TABS = [['today', 'Today'], ['progress', 'Progress'], ['history', 'History'], ['setup', 'Setup']];
@@ -32,6 +33,7 @@ function render({ moved = false } = {}) {
   keepAwake(name === 'exercise');
   shownHash = location.hash;
   shownDate = today();
+  restartIfReady();
 }
 
 onSaveError((error) => {
@@ -55,5 +57,5 @@ try {
 
 const local = ['localhost', '127.0.0.1'].includes(location.hostname);
 if ('serviceWorker' in navigator && (!local || location.search.includes('offline'))) {
-  navigator.serviceWorker.register('sw.js');
+  startUpdates();
 }

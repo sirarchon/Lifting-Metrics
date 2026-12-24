@@ -32,6 +32,7 @@ The rules are in `js/rules.js` and starting values in `js/defaults.js`. Where th
 - **Picking another day** lasts for that day only. The cycle then carries on from the workout you did.
 - **Rest** counts down after each set, 1:30 unless changed in Setup. It has no sound, and the screen stays on while an exercise is open.
 - **History** has a calendar of the days you lifted. Tap a day, then a set, to fix or remove it. Later plans use the corrected numbers.
+- **New versions** load by themselves when the app is opened with a connection. During a workout they wait until it ends.
 - **A workout left open** ends by itself the next day and keeps its sets. There is no way to finish early on purpose.
 
 ## Fridge photo

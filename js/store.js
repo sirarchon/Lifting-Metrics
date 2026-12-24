@@ -66,7 +66,11 @@ export async function load() {
   closeOldWorkout();
 }
 
-async function write(fill) {
+let saving = Promise.resolve();
+export const saved = () => saving; // done once the latest change is on the phone
+const write = (fill) => (saving = commit(fill));
+
+async function commit(fill) {
   try {
     // iOS can drop the connection while the app is in the background.
     let tx;

@@ -1,15 +1,20 @@
 // Keeps a copy of the app on the phone so it opens and logs without a connection.
 // VERSION and FILES are written by `npm run stamp`. Run it after any change, or
 // phones keep the old copy. `npm test` fails if it was forgotten.
-const VERSION = '3ac89f559339';
-const FILES = ["./","css/style.css","icons/icon-180.png","icons/icon-192.png","icons/icon-512.png","js/app.js","js/backup.js","js/controls.js","js/defaults.js","js/dom.js","js/export.js","js/rest.js","js/rules.js","js/screens/exercise.js","js/screens/finished.js","js/screens/fridge.js","js/screens/history.js","js/screens/progress.js","js/screens/setup.js","js/screens/today.js","js/snacks.js","js/stepper.js","js/store.js","js/words.js","manifest.webmanifest"];
+const VERSION = '2725407d5116';
+const FILES = ["./","css/style.css","icons/icon-180.png","icons/icon-192.png","icons/icon-512.png","js/app.js","js/backup.js","js/controls.js","js/defaults.js","js/dom.js","js/export.js","js/rest.js","js/rules.js","js/screens/exercise.js","js/screens/finished.js","js/screens/fridge.js","js/screens/history.js","js/screens/progress.js","js/screens/setup.js","js/screens/today.js","js/snacks.js","js/stepper.js","js/store.js","js/update.js","js/words.js","manifest.webmanifest"];
 
 const CACHE = `lifting-${VERSION}`;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE)
-      .then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: 'reload' }))))
+      .then((cache) => Promise.all(FILES.map(async (file) => {
+        // The version in the address gets past older copies kept along the way.
+        const response = await fetch(`${file}?v=${VERSION}`, { cache: 'reload' });
+        if (!response.ok) throw new Error(`${file}: ${response.status}`);
+        await cache.put(file, response);
+      })))
       .then(() => self.skipWaiting()),
   );
 });
