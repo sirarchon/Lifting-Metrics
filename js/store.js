@@ -99,6 +99,7 @@ export function save(keys, { put = [], remove = [] } = {}) {
 export function restore(data) {
   for (const key of ['gym', 'gyms', 'exercises', 'sets', 'active', 'jumps']) state[key] = data[key];
   state.restSeconds = data.restSeconds ?? state.restSeconds; // older backups do not have it
+  state.lastBackup = data.savedAt?.slice(0, 10) ?? state.lastBackup; // that file is the backup
   state.draft = state.picked = state.restUntil = null;
   closeOldWorkout();
   return write((sets, store) => {
@@ -280,6 +281,12 @@ export function changeSet(id, values) {
 export function removeSet(id) {
   state.sets = state.sets.filter((s) => s.id !== id);
   return save([], { remove: [id] });
+}
+
+export function putBack(set) {
+  state.sets.push(set);
+  state.draft = null;
+  return save(['draft'], { put: [set] });
 }
 
 // Opening an exercise starts a workout. If nothing was logged, picked or adjusted,

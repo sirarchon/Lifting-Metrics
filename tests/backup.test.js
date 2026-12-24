@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBackup, readBackup } from '../js/backup.js';
+import { makeBackup, readBackup, backupDue } from '../js/backup.js';
 import { GYMS, EXERCISES } from '../js/defaults.js';
 
 const state = {
@@ -27,6 +27,17 @@ test('a backup restores everything', () => {
 test('a backup from before the rest timer still works', () => {
   const { restSeconds, ...old } = JSON.parse(makeBackup(state, new Date()));
   assert.equal(readBackup(JSON.stringify(old)).sets.length, 2);
+});
+
+test('a reminder after two weeks without a backup', () => {
+  const sets = [{ date: '2026-12-01' }, { date: '2026-12-10' }];
+  const due = (lastBackup, today, list = sets) => backupDue({ sets: list, lastBackup, today });
+  assert.equal(due(null, '2026-12-14'), false);
+  assert.equal(due(null, '2026-12-15'), true);
+  assert.equal(due('2026-12-05', '2026-12-18'), false);
+  assert.equal(due('2026-12-05', '2026-12-19'), true);
+  assert.equal(due('2026-12-11', '2027-01-30'), false); // nothing new to save
+  assert.equal(due(null, '2026-12-15', []), false);
 });
 
 test('the API key never goes in the file', () => {

@@ -11,19 +11,24 @@ export function progressScreen(render) {
   const lift = exerciseById(chosen) ?? exerciseById(recent?.exercise) ?? lifts[0];
   if (!lift) return h('main', { class: 'screen progress' }, h('h1', null, 'Nothing yet'));
 
-  const unit = UNITS[measure(lift)];
+  const kind = measure(lift);
+  const unit = UNITS[kind];
   const points = progressPoints(state.sets, lift);
   const last = points.at(-1);
-  const number = h('span', { class: 'big' }, last ? last.value : '');
-  const when = h('span', null, last ? dateText(last.date, today()) : '');
-  const read = (point) => {
-    number.textContent = point.value;
-    when.textContent = dateText(point.date, today());
+  const number = h('span', { class: 'big' });
+  const beside = h('span', { class: 'unit' });
+  const when = h('span');
+  const read = ({ best, date }) => {
+    number.textContent = best[kind];
+    beside.textContent = kind === 'weight' ? `lb × ${best.reps}` : unit;
+    when.textContent = dateText(date, today());
   };
+  if (last) read(last);
 
   const estimate = goalEstimate({ sets: state.sets, exercise: lift, today: today() });
   const goalDate = estimate?.reached
     ? `Reached ${dateText(estimate.reached, today())}`
+    : estimate?.ready ? 'Ready to try it'
     : estimate ? `Around ${dateText(estimate.date, today())}` : 'No date yet';
 
   const title = h('h1', null, lift.name);
@@ -34,8 +39,9 @@ export function progressScreen(render) {
       ? pick('Lift', lifts.map((e) => [e.id, e.name]), lift.id, (id) => { chosen = id; render(); }, title)
       : title,
     last
-      ? h('p', { class: 'now' }, number, h('span', { class: 'unit' }, unit))
+      ? h('p', { class: 'now' }, number, beside)
       : h('p', { class: 'now none' }, 'Nothing logged'),
+    last && kind === 'weight' && h('p', { class: 'scale' }, `Chart: estimated best for ${lift.low} ${lift.low === 1 ? 'rep' : 'reps'}`),
     h('div', { class: 'plot' }, last && chart(points, lift.goal, unit, read)),
     lift.goal && h('p', { class: 'goal' }, h('span', null, `Goal ${lift.goal} ${unit}`), h('span', null, goalDate)));
 }
@@ -83,7 +89,7 @@ function chart(points, goal, unit, read) {
 
   const svg = s('svg', {
     viewBox: `0 0 ${W} ${H}`, tabindex: 0, role: 'img',
-    'aria-label': points.map((p) => `${p.date}: ${p.value} ${unit}`).join(', '),
+    'aria-label': points.map((p) => `${p.date}: ${Math.round(p.value)} ${unit}`).join(', '),
     onpointerdown: follow, onpointermove: follow, onpointerleave: rest, onpointercancel: rest, onblur: rest,
     onkeydown: (e) => {
       const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];

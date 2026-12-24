@@ -266,34 +266,38 @@ export const nextSetNumber = (logged, count) => {
 
 // ---------- progress and goals ----------
 
-// One point per session: heaviest weight, most reps, or longest hold.
-export function progressPoints(sets, exercise) {
+// How strong a set was. Weight and reps count together: the answer is the weight that
+// would be as hard for the bottom of the rep range, so 50 x 10 beats 50 x 6 and a goal
+// weight sits on the same scale.
+export function strength(exercise, set) {
   const kind = measure(exercise);
-  return exerciseSessions(sets, exercise).map((s) => ({
-    date: s.date,
-    value: Math.max(...s.sets.map((set) => set[kind])),
-  }));
+  if (kind !== 'weight') return set[kind];
+  return (set.weight * (1 + set.reps / 30)) / (1 + exercise.low / 30);
 }
 
-// Returns { reached: date } | { date } | null.
-// Weighted lifts are compared by estimated strength (weight and reps together), so
-// adding reps at the same weight counts as progress. The goal means that weight for
-// the bottom of the rep range.
+// One point per session, from its strongest set.
+export function progressPoints(sets, exercise) {
+  return exerciseSessions(sets, exercise).map((s) => {
+    const best = s.sets.reduce((a, b) => (strength(exercise, b) > strength(exercise, a) ? b : a));
+    return { date: s.date, value: strength(exercise, best), best };
+  });
+}
+
+// Returns { reached: date } | { ready: true } | { date } | null.
+// Reached means the goal weight was really lifted for the bottom of the rep range.
+// Ready means the last session was strong enough for it at some other weight.
 export function goalEstimate({ sets, exercise, today }) {
   if (!exercise.goal) return null;
-  const hit = progressPoints(sets, exercise).find((p) => p.value >= exercise.goal);
+  const kind = measure(exercise);
+  const did = (set) => set[kind] >= exercise.goal && (kind !== 'weight' || set.reps >= exercise.low);
+  const sessions = exerciseSessions(sets, exercise);
+  const hit = sessions.find((s) => s.sets.some(did));
   if (hit) return { reached: hit.date };
 
-  const kind = measure(exercise);
-  const strength = (weight, reps) => weight * (1 + reps / 30);
-  const target = kind === 'weight' ? strength(exercise.goal, exercise.low) : exercise.goal;
-  const points = exerciseSessions(sets, exercise)
-    .filter((s) => !s.sets.some((set) => set.light))
-    .slice(-12)
-    .map((s) => ({
-      x: dayNumber(s.date),
-      y: Math.max(...s.sets.map((set) => (kind === 'weight' ? strength(set.weight, set.reps) : set[kind]))),
-    }));
+  const normal = sessions.filter((s) => !s.sets.some((set) => set.light)).slice(-12);
+  const points = progressPoints(normal.flatMap((s) => s.sets), exercise)
+    .map((p) => ({ x: dayNumber(p.date), y: p.value }));
+  if (points.length && points.at(-1).y >= exercise.goal) return { ready: true };
   if (points.length < SESSIONS_FOR_DATE) return null;
 
   const mean = (key) => points.reduce((sum, p) => sum + p[key], 0) / points.length;
@@ -305,6 +309,6 @@ export function goalEstimate({ sets, exercise, today }) {
   if (slope <= 1e-9) return null;
 
   const now = dayNumber(today);
-  const when = Math.max(Math.ceil(mx + (target - my) / slope), now + 1);
+  const when = Math.max(Math.ceil(mx + (exercise.goal - my) / slope), now + 1);
   return when - now > 365 * 3 ? null : { date: fromDayNumber(when) };
 }

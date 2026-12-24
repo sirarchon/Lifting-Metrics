@@ -17,7 +17,7 @@ Plain web files. No build step and nothing to install except Node, which runs th
 3. Open the address in Safari on the iPhone, then Share, Add to Home Screen.
 4. Always open it from the home screen. Safari and the home screen app keep separate data.
 
-Workouts live only on the phone, so export a backup from Setup now and then.
+Workouts live only on the phone, so export a backup from Setup now and then. Today shows a reminder after two weeks without one.
 
 ## How the rules read the design doc
 
@@ -28,7 +28,7 @@ The rules are in `js/rules.js` and starting values in `js/defaults.js`. Where th
 - **A day with no exercises at the current gym is left out.** At home that skips legs until a leg exercise is added there.
 - **Lighter start** covers each exercise's first time back, not only the first day. The session after that returns to usual weights. Light dumbbells (20 lb and under) stay the same, because 10% off rounds back to the same weight.
 - **Dead hangs** aim for one second longer than last time. They never count as a workout.
-- **A weight goal** means that weight for the bottom of the rep range. Its date uses weight and reps together, so adding reps counts as progress.
+- **A weight goal** means that weight for the bottom of the rep range. Its date and the chart use weight and reps together, so adding reps counts as progress. "Ready to try it" means the last session was that strong at another weight.
 - **Picking another day** lasts for that day only. The cycle then carries on from the workout you did.
 - **Rest** counts down after each set, 1:30 unless changed in Setup. It has no sound, and the screen stays on while an exercise is open.
 - **A workout left open** ends by itself the next day and keeps its sets.

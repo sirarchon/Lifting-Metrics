@@ -1,7 +1,9 @@
 import { h, go, pick } from '../dom.js';
-import { DAY_NAMES, setText } from '../words.js';
+import { DAY_NAMES, setText, dateText } from '../words.js';
+import { backupDue } from '../backup.js';
+import { backUp } from '../export.js';
 import {
-  state, upNext, exercisesFor, loggedFor, planFor, isDone, setsIn, startWorkout, finishWorkout,
+  state, today, upNext, exercisesFor, loggedFor, planFor, isDone, setsIn, startWorkout, finishWorkout,
   setUsual, workedOutToday, dropUntouchedWorkout, dayChoices, pickDay, switchGym,
 } from '../store.js';
 
@@ -48,6 +50,8 @@ export function todayScreen(render) {
   const title = h('h1', { class: 'day' }, next.day ? DAY_NAMES[next.day] : 'Nothing yet');
   const gyms = Object.entries(state.gyms).map(([id, { name }]) => [id, name]);
 
+  const remind = !started && backupDue({ sets: state.sets, lastBackup: state.lastBackup, today: today() });
+
   let action = null;
   if (!next.day) action = h('button', { class: 'main', onclick: () => go('setup') }, 'Add exercises');
   else if (started && !left.length) action = h('button', { class: 'main', onclick: finish }, 'Finish');
@@ -62,7 +66,10 @@ export function todayScreen(render) {
       ? pick('Workout', days.map((day) => [day, DAY_NAMES[day]]), next.day, (day) => { pickDay(day); render(); }, title)
       : title,
     h('div', { class: 'scroll' },
-      light && !started && h('div', { class: 'lighter' },
+      remind && h('div', { class: 'prompt' },
+        h('span', null, state.lastBackup ? `Last backup ${dateText(state.lastBackup, today())}` : 'No backup yet'),
+        h('button', { class: 'text', onclick: async () => { if (await backUp()) render(); } }, 'Back up')),
+      light && !started && h('div', { class: 'prompt' },
         h('span', null, usual ? 'Usual weights' : 'Lighter start'),
         h('button', { class: 'text', onclick: () => { setUsual(next.day, !usual); render(); } },
           usual ? 'Go lighter' : 'Use usual weights')),

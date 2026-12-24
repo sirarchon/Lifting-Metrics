@@ -2,13 +2,14 @@ import { h, go, replace } from '../dom.js';
 import { setText, setsText, UNITS } from '../words.js';
 import { measure, stepWeight } from '../rules.js';
 import {
-  state, gear, exerciseById, exercisesFor, loggedFor, lastTime, currentSet, isDone, logSet, changeSet, removeSet,
+  state, gear, exerciseById, exercisesFor, loggedFor, lastTime, currentSet, isDone, logSet, changeSet, removeSet, putBack, sessionFor,
   saveDraft, pickJump, startWorkout, upNext,
 } from '../store.js';
 import { stepper } from '../stepper.js';
 import { restTimer } from '../rest.js';
 
 let editing = null; // id of a finished set being fixed
+let removed = null; // the last set removed, until the next one is logged
 let lastTap = 0; // stops a double tap on Done from logging two sets
 
 export function exerciseScreen(render, id) {
@@ -25,6 +26,7 @@ export function exerciseScreen(render, id) {
   const last = lastTime(exercise);
   const fixing = logged.find((s) => s.id === editing);
   if (!fixing) editing = null;
+  if (removed && (removed.exercise !== id || removed.session !== sessionFor(exercise))) removed = null;
   const current = fixing ? null : currentSet(exercise);
   const values = fixing
     ? { weight: fixing.weight, reps: fixing.reps, seconds: fixing.seconds }
@@ -46,6 +48,7 @@ export function exerciseScreen(render, id) {
       editing = null;
       return render();
     }
+    removed = null;
     logSet(exercise, current.n, values, current.plan);
     if (isDone(exercise)) nextExercise();
     else render({ moved: true });
@@ -70,13 +73,13 @@ export function exerciseScreen(render, id) {
     editing = editing === set.id ? null : set.id;
     render();
   };
-  const choices = current && !logged.length && current.plan.up ? current.plan.choices : [];
+  const choices = current && !logged.length && !removed && current.plan.up ? current.plan.choices : [];
   const picked = state.jumps[id]?.session === state.active?.id ? state.jumps[id]?.jump ?? 1 : 1;
 
   if (values) main.disabled = !ready();
   return h('main', { class: 'screen exercise' },
     h('div', { class: 'top' },
-      h('button', { class: 'back', onclick: () => { editing = null; go('today'); } }, 'Today'),
+      h('button', { class: 'back', onclick: () => { editing = removed = null; go('today'); } }, 'Today'),
       h('span', { 'aria-live': 'polite' },
         fixing ? `Fix set ${fixing.set}` : current ? `Set ${current.n} of ${exercise.sets}` : 'Done')),
     h('h1', null, exercise.name),
@@ -96,6 +99,7 @@ export function exerciseScreen(render, id) {
           kind === 'weight' && control('weight', 'Weight', pounds),
           kind === 'seconds' ? control('seconds', 'Seconds', count(1)) : control('reps', 'Reps', count(kind === 'reps' ? 0 : 1)))
       : h('div', { class: 'numbers' }),
-    fixing && h('button', { class: 'text remove', onclick: () => { removeSet(fixing.id); editing = null; render(); } }, 'Remove set'),
+    fixing && h('button', { class: 'text remove', onclick: () => { removeSet(fixing.id); removed = fixing; editing = null; render(); } }, 'Remove set'),
+    removed && !fixing && h('button', { class: 'text remove', onclick: () => { putBack(removed); removed = null; render(); } }, 'Undo remove'),
     values ? main : h('button', { class: 'main', onclick: nextExercise }, 'Next'));
 }

@@ -2,6 +2,7 @@
 // No screens or storage here, so tests/backup.test.js can check it alone.
 
 import { GYMS } from './defaults.js';
+import { daysBetween } from './rules.js';
 
 const APP = 'lifting-metrics';
 const DAYS = ['push', 'pull', 'legs', 'any'];
@@ -12,6 +13,14 @@ const EQUIPMENT = ['dumbbell', 'barbell', 'machine', 'body'];
 export function makeBackup(state, now) {
   const { gym, gyms, exercises, sets, active, jumps, restSeconds } = state;
   return JSON.stringify({ app: APP, version: 1, savedAt: now.toISOString(), gym, gyms, exercises, sets, active, jumps, restSeconds });
+}
+
+export const REMIND_AFTER = 14; // days
+
+// True when workouts have gone two weeks without a backup.
+export function backupDue({ sets, lastBackup, today }) {
+  const unsaved = sets.map((s) => s.date).filter((date) => !lastBackup || date >= lastBackup).sort();
+  return unsaved.length > 0 && daysBetween(lastBackup ?? unsaved[0], today) >= REMIND_AFTER;
 }
 
 const isNumber = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;

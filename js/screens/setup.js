@@ -2,7 +2,8 @@ import { h, go } from '../dom.js';
 import { clock, DAY_NAMES, RULE_NAMES, EQUIPMENT_NAMES, UNITS, dateText } from '../words.js';
 import { measure } from '../rules.js';
 import { newExercise } from '../defaults.js';
-import { makeBackup, readBackup } from '../backup.js';
+import { readBackup } from '../backup.js';
+import { backUp } from '../export.js';
 import { state, save, restore, exerciseById, moveInDay, setRest, today } from '../store.js';
 
 const DAYS = ['push', 'pull', 'legs', 'any'];
@@ -50,11 +51,7 @@ function overview(render) {
         h('button', { class: 'text', onclick: () => { waiting = null; render(); } }, 'Cancel'))
     : [
         row('Export backup', state.lastBackup ? dateText(state.lastBackup, today()) : 'Never', async () => {
-          if (await exportBackup()) {
-            state.lastBackup = today();
-            backupStatus = '';
-            save(['lastBackup']);
-          }
+          if (await backUp()) backupStatus = '';
           render();
         }),
         row('Import backup', backupStatus, () => file.click()),
@@ -111,24 +108,6 @@ function orderScreen(render) {
     h('div', { class: 'scroll' }, byDay(2, (e, i, list) => h('li', { class: 'row' }, h('span', { class: 'name' }, e.name),
       h('span', { class: 'arrows' }, arrow(e, -1, i > 0), arrow(e, 1, i < list.length - 1))))),
     h('button', { class: 'main', onclick: () => go('setup/exercises') }, 'Done'));
-}
-
-async function exportBackup() {
-  const name = `lifting-${today()}.json`;
-  const file = new File([makeBackup(state, new Date())], name, { type: 'application/json' });
-  // On the phone the share sheet offers Save to Files. Elsewhere it downloads.
-  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file] });
-      return true;
-    } catch (error) {
-      if (error.name === 'AbortError') return false;
-    }
-  }
-  const url = URL.createObjectURL(file);
-  h('a', { href: url, download: name }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
-  return true;
 }
 
 // ---------- form pieces ----------

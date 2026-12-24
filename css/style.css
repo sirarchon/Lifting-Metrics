@@ -101,7 +101,7 @@ nav a[aria-current] { color: var(--ink); text-decoration: underline var(--accent
 .up { width: 0; height: 0; border: 6px solid transparent; border-top: 0; border-bottom: 10px solid var(--accent); transform: translateY(-1px); }
 .apart { margin-top: 24px; }
 .end { margin-top: 20px; }
-.lighter { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-bottom: 12px; }
+.prompt { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-bottom: 12px; }
 
 /* Logging a set */
 .exercise .main { min-height: calc(112px + var(--foot)); padding-bottom: var(--foot); font-size: 44px; }
@@ -192,6 +192,7 @@ textarea.line { font-family: inherit; font-weight: inherit; line-height: 1.35; b
 .now .big { font-size: 104px; line-height: 1; letter-spacing: -0.04em; }
 .now .unit { font-size: 26px; }
 .now.none { font-size: 26px; color: var(--quiet); }
+.scale { padding: 6px var(--side) 0; color: var(--quiet); font-size: 18px; }
 .plot { flex: 1; min-height: 0; display: flex; align-items: center; }
 .plot svg { width: 100%; max-height: 100%; touch-action: pan-y; }
 .plot svg:focus-visible { outline-offset: -4px; }

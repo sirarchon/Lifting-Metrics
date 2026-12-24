@@ -263,8 +263,21 @@ describe('goals', () => {
     const sets = weekly([[[50, 6]], [[70, 6]]]);
     assert.deepEqual(goalEstimate({ sets, exercise: goal, today: '2026-10-23' }), { reached: '2026-10-08' });
   });
-  test('chart points use the heaviest set', () => {
-    assert.deepEqual(progressPoints(weekly([[[50, 6], [55, 6], [45, 9]]]), press), [{ date: '2026-10-01', value: 55 }]);
+  test('reached needs the bottom of the rep range', () => {
+    const one = weekly([[[50, 6]], [[70, 1]]]);
+    assert.equal(goalEstimate({ sets: one, exercise: goal, today: '2026-10-23' }), null);
+    const later = weekly([[[70, 5]], [[70, 6]]]);
+    assert.deepEqual(goalEstimate({ sets: later, exercise: goal, today: '2026-10-23' }), { reached: '2026-10-08' });
+  });
+  test('strong enough at a lighter weight means ready to try', () => {
+    assert.deepEqual(goalEstimate({ sets: weekly([[[65, 10]]]), exercise: goal, today: '2026-10-23' }), { ready: true });
+    assert.equal(goalEstimate({ sets: weekly([[[65, 6]]]), exercise: goal, today: '2026-10-23' }), null);
+  });
+  test('chart points use the strongest set', () => {
+    const point = (...sets) => progressPoints(weekly([sets]), press)[0];
+    assert.equal(point([50, 6], [55, 6], [45, 9]).value, 55);
+    assert.equal(point([55, 6], [50, 10]).best.weight, 50);
+    assert.ok(point([50, 10]).value > point([50, 6]).value);
   });
 });
 

@@ -126,6 +126,24 @@ export async function run() {
   await tap('Finish early');
   check('the cycle carries on from the picked day', text('h1') === 'Pull' && state.picked === null);
 
+  await goTo('today');
+  await tap('Start');
+  await tap('Done');
+  const loggedSet = JSON.stringify(state.sets.at(-1));
+  await tapNth('.set', 0);
+  await tap('Remove set');
+  check('a set can be removed', JSON.stringify(state.sets.at(-1)) !== loggedSet);
+  await tap('Undo remove');
+  Object.assign(state, { sets: [] });
+  await load();
+  check('and put back', state.sets.some((s) => JSON.stringify(s) === loggedSet) && !buttons().some((b) => b.textContent === 'Undo remove'));
+  await tap('Today');
+  await tap('Finish early');
+
+  const days = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+  const nagged = async (date) => { state.lastBackup = date; await goTo('setup'); await goTo('today'); return buttons().some((b) => b.textContent === 'Back up'); };
+  check('an old backup brings a reminder', (await nagged(days(20))) && !(await nagged(days(3))));
+
   await goTo('progress');
   await choose('Lift', 'shoulder-press');
   check('the title switches lifts', text('h1') === 'Shoulder press');
