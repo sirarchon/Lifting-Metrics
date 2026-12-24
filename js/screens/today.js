@@ -74,7 +74,6 @@ export function todayScreen(render) {
         h('button', { class: 'text', onclick: () => { setUsual(next.day, !usual); render(); } },
           usual ? 'Go lighter' : 'Use usual weights')),
       exercises.length > 0 && h('ul', { class: 'list' }, exercises.map(row)),
-      everyDay.length > 0 && h('ul', { class: 'list apart' }, everyDay.map(row)),
-      started && left.length > 0 && h('button', { class: 'text end', onclick: finish }, 'Finish early')),
+      everyDay.length > 0 && h('ul', { class: 'list apart' }, everyDay.map(row))),
     action);
 }

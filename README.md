@@ -31,7 +31,7 @@ The rules are in `js/rules.js` and starting values in `js/defaults.js`. Where th
 - **A weight goal** means that weight for the bottom of the rep range. Its date and the chart use weight and reps together, so adding reps counts as progress. "Ready to try it" means the last session was that strong at another weight.
 - **Picking another day** lasts for that day only. The cycle then carries on from the workout you did.
 - **Rest** counts down after each set, 1:30 unless changed in Setup. It has no sound, and the screen stays on while an exercise is open.
-- **A workout left open** ends by itself the next day and keeps its sets.
+- **A workout left open** ends by itself the next day and keeps its sets. There is no way to finish early on purpose.
 
 ## Fridge photo
 

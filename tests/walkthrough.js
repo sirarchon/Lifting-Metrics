@@ -1,7 +1,7 @@
 // Drives the real screens through the "done when" list from the design doc.
 // From the browser console, on a browser with nothing worth keeping:
 //   (await import('/tests/walkthrough.js')).run()
-import { state, load } from '../js/store.js';
+import { state, load, finishWorkout } from '../js/store.js';
 import { makeBackup } from '../js/backup.js';
 import { fill } from './sample.js';
 
@@ -114,6 +114,7 @@ export async function run() {
   await tap('Done');
   check('a set starts the rest', /^Rest 1:(30|29)$/.test(text('.rest')), text('.rest'));
   await goTo('today');
+  check('a started workout can only be continued', text('.main') === 'Continue' && !document.body.textContent.includes('Finish'));
   check('the day is fixed once a set is logged', !document.querySelector('select[aria-label="Workout"]'));
   await tap('Continue');
   check('the rest carries on', /^Rest 1:2\d$/.test(text('.rest')), text('.rest'));
@@ -123,7 +124,9 @@ export async function run() {
   await press(document.querySelector('.rest'));
   check('and a tap hides it', !document.querySelector('.rest') && state.restUntil === null);
   await goTo('today');
-  await tap('Finish early');
+  await finishWorkout();
+  await goTo('setup');
+  await goTo('today');
   check('the cycle carries on from the picked day', text('h1') === 'Pull' && state.picked === null);
 
   await goTo('today');
@@ -138,7 +141,9 @@ export async function run() {
   await load();
   check('and put back', state.sets.some((s) => JSON.stringify(s) === loggedSet) && !buttons().some((b) => b.textContent === 'Undo remove'));
   await tap('Today');
-  await tap('Finish early');
+  await finishWorkout();
+  await goTo('setup');
+  await goTo('today');
 
   const days = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
   const nagged = async (date) => { state.lastBackup = date; await goTo('setup'); await goTo('today'); return buttons().some((b) => b.textContent === 'Back up'); };
