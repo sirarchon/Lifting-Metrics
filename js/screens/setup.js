@@ -1,5 +1,5 @@
 import { h, go } from '../dom.js';
-import { clock, DAY_NAMES, RULE_NAMES, EQUIPMENT_NAMES, UNITS, dateText } from '../words.js';
+import { clock, DAY_NAMES, EQUIPMENT_NAMES, UNITS, dateText } from '../words.js';
 import { measure } from '../rules.js';
 import { newExercise } from '../defaults.js';
 import { readBackup } from '../backup.js';
@@ -65,7 +65,9 @@ function overview(render) {
         Object.entries(state.gyms).map(([gym, { name }]) => row(`${name} equipment`, '', () => go(`setup/weights/${gym}`))),
         h('li', null, counter('Rest timer', () => state.restSeconds, setRest, () => 0, () => 600, 15, (v) => (v ? clock(v) : 'Off')))),
       h('ul', { class: 'list apart' }, waiting ? h('li', null, backup) : backup),
-      h('ul', { class: 'list apart' }, row('Claude API key', state.apiKey ? 'Saved' : 'Not set', () => go('setup/key'))),
+      h('ul', { class: 'list apart' },
+        row('Fridge snacks', '', () => go('fridge')),
+        row('Claude API key', state.apiKey ? 'Saved' : 'Not set', () => go('setup/key'))),
       file));
 }
 
@@ -164,23 +166,36 @@ function exerciseForm(id) {
   const existing = exerciseById(id);
   const e = existing ? structuredClone(existing) : newExercise({ name: '', day: 'push', gyms: [state.gym] });
   let goalText = e.goal ?? '';
-  const details = h('div');
+  let more = false;
+  const fields = h('div');
 
-  const showDetails = () => {
-    const kind = measure(e);
-    details.replaceChildren(...[
-      e.rule !== 'timed' && choice('Equipment', Object.entries(EQUIPMENT_NAMES), (v) => e.equipment === v, (v) => {
-        if ((v === 'body') !== (e.equipment === 'body')) goalText = '';
-        e.equipment = v;
-        showDetails();
-      }),
-      counter('Sets', () => e.sets, (v) => (e.sets = v), () => 1, () => 10),
-      e.rule !== 'timed' && counter('Lowest reps', () => e.low, (v) => (e.low = v), () => 1, () => e.high),
-      e.rule !== 'timed' && counter('Highest reps', () => e.high, (v) => (e.high = v), () => e.low, () => 30),
-      numberField('Goal', UNITS[kind], goalText, (text) => (goalText = text)),
-    ].filter(Boolean));
-  };
-  showDetails();
+  const name = () => h('label', { class: 'field' }, h('span', { class: 'label' }, 'Name'),
+    h('input', { class: 'line', type: 'text', value: e.name, autocomplete: 'off', oninput: (ev) => (e.name = ev.target.value) }));
+  const equipment = () => e.rule !== 'timed' && choice('Equipment', Object.entries(EQUIPMENT_NAMES), (v) => e.equipment === v, (v) => {
+    if ((v === 'body') !== (e.equipment === 'body')) goalText = '';
+    e.equipment = v;
+    show();
+  });
+  const gym = () => choice('Gym', Object.entries(state.gyms).map(([g, { name }]) => [g, name]), (v) => e.gyms.includes(v), (v) => {
+    const gyms = e.gyms.includes(v) ? e.gyms.filter((g) => g !== v) : [...e.gyms, v];
+    if (gyms.length) e.gyms = gyms;
+  });
+  const counted = () => choice('Count', [['reps', 'Reps'], ['time', 'Seconds']], (v) => (e.rule === 'timed') === (v === 'time'), (v) => {
+    if ((v === 'time') === (e.rule === 'timed')) return;
+    goalText = '';
+    if (v === 'time') Object.assign(e, { rule: 'timed', equipment: 'body' });
+    else {
+      const before = existing && existing.rule !== 'timed' ? existing : { rule: 'strict', equipment: 'dumbbell' };
+      Object.assign(e, { rule: before.rule, equipment: before.equipment });
+    }
+    show();
+  });
+
+  // Weight never goes up for timed or body weight exercises, so there is nothing to choose.
+  const rise = h('div');
+  const showRise = () => rise.replaceChildren(...(measure(e) === 'weight'
+    ? [choice('Add weight when', [['strict', `Every set hits ${e.high}`], ['loose', `Best set hits ${e.high}`]], (v) => e.rule === v, (v) => (e.rule = v))]
+    : []));
 
   const remove = existing && h('button', {
     class: 'text end', onclick: () => {
@@ -194,23 +209,25 @@ function exerciseForm(id) {
     },
   }, 'Remove exercise');
 
-  return form(existing ? existing.name : 'Add exercise', [
-    h('label', { class: 'field' }, h('span', { class: 'label' }, 'Name'),
-      h('input', { class: 'line', type: 'text', value: e.name, autocomplete: 'off', oninput: (ev) => (e.name = ev.target.value) })),
-    choice('Day', DAYS.map((d) => [d, DAY_NAMES[d]]), (v) => e.day === v, (v) => (e.day = v)),
-    choice('Gym', Object.entries(state.gyms).map(([g, { name }]) => [g, name]), (v) => e.gyms.includes(v), (v) => {
-      const gyms = e.gyms.includes(v) ? e.gyms.filter((g) => g !== v) : [...e.gyms, v];
-      if (gyms.length) e.gyms = gyms;
-    }),
-    choice('Goes up after', Object.entries(RULE_NAMES), (v) => e.rule === v, (v) => {
-      if ((v === 'timed') !== (e.rule === 'timed')) goalText = '';
-      if (v === 'timed') e.equipment = 'body';
-      else if (e.rule === 'timed') e.equipment = existing && existing.rule !== 'timed' ? existing.equipment : 'dumbbell';
-      e.rule = v;
-      showDetails();
-    }),
-    details, remove,
-  ], () => {
+  // A new exercise asks for its name and equipment first. Later they rarely change.
+  const show = () => {
+    const reps = e.rule !== 'timed';
+    showRise();
+    fields.replaceChildren(...[
+      !existing && [name(), equipment()],
+      choice('Day', DAYS.map((d) => [d, DAY_NAMES[d]]), (v) => e.day === v, (v) => (e.day = v)),
+      counter('Sets', () => e.sets, (v) => (e.sets = v), () => 1, () => 10),
+      reps && counter('Lowest reps', () => e.low, (v) => (e.low = v), () => 1, () => e.high),
+      reps && counter('Highest reps', () => e.high, (v) => { e.high = v; showRise(); }, () => e.low, () => 30),
+      rise,
+      more
+        ? [existing && [name(), equipment()], gym(), counted(), numberField('Goal', UNITS[measure(e)], goalText, (text) => (goalText = text)), remove]
+        : h('button', { class: 'text end', onclick: () => { more = true; show(); } }, 'More options'),
+    ].flat(Infinity).filter(Boolean));
+  };
+  show();
+
+  return form(existing ? existing.name : 'Add exercise', fields, () => {
     e.name = e.name.trim();
     e.goal = toNumber(String(goalText));
     saveExercise(e, existing);

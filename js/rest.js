@@ -8,14 +8,18 @@ const FORGET = 10 * 60000; // a rest this long over is not worth showing
 // Counts from a saved end time, so locking the phone or closing the app does not stop it.
 export function restTimer() {
   if (!state.restUntil || Date.now() > state.restUntil + FORGET) return null;
-  const button = h('button', { class: 'rest', onclick: () => { skipRest(); button.remove(); } });
+  const time = h('b');
+  const label = h('span');
+  const bar = h('i');
+  const button = h('button', { class: 'rest', onclick: () => { skipRest(); button.remove(); } }, time, label, h('span', { class: 'bar' }, bar));
   const show = () => {
-    const left = Math.ceil((state.restUntil - Date.now()) / 1000);
-    const text = left > 0 ? `Rest ${clock(left)}` : 'Go';
-    if (button.textContent === text) return;
-    button.textContent = text;
-    button.setAttribute('aria-label', left > 0 ? `${text}. Skip` : 'Rest is over. Hide');
-    button.classList.toggle('over', left <= 0);
+    const left = (state.restUntil - Date.now()) / 1000;
+    bar.style.transform = `scaleX(${Math.min(1, Math.max(0, left / (state.restSeconds || left)))})`;
+    const text = left > 0 ? clock(Math.ceil(left)) : 'Go';
+    if (time.textContent === text) return;
+    time.textContent = text;
+    label.textContent = left > 0 ? 'Skip rest' : 'Rest is over';
+    button.setAttribute('aria-label', left > 0 ? `Rest ${text}. Skip` : 'Rest is over. Hide');
   };
   show();
   const timer = setInterval(() => (button.isConnected ? show() : clearInterval(timer)), 200);

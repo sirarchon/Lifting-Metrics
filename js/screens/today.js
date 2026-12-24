@@ -25,8 +25,9 @@ export function todayScreen(render) {
     if (first) open(first);
   };
   const finish = async () => {
+    const { id } = active;
     await finishWorkout();
-    render();
+    go(`finished/${id}`);
   };
 
   const row = (exercise) => {
@@ -35,12 +36,17 @@ export function todayScreen(render) {
     const done = isDone(exercise);
     const first = plan.sets[0];
     const known = first.seconds != null || first.weight != null || plan.kind === 'reps';
-    const status = done ? 'Done' : logged.length ? `${logged.length} of ${exercise.sets}` : known ? setText(first) : '';
-    return h('li', null, h('button', { class: `row${done ? ' done' : ''}`, onclick: () => open(exercise) },
+    const status = done ? h('i', { class: 'check', role: 'img', 'aria-label': 'Done' }) : logged.length ? `${logged.length} of ${exercise.sets}` : known ? setText(first) : '';
+    return h('li', null, h('button', { class: `row${done ? ' done' : ''}${started && exercise === left[0] ? ' current' : ''}`, onclick: () => open(exercise) },
       h('span', { class: 'name' }, exercise.name),
       h('span', { class: 'value' },
         plan.up && !logged.length && h('i', { class: 'up', role: 'img', 'aria-label': 'Goes up' }), status)));
   };
+
+  const planned = exercises.reduce((sum, e) => sum + e.sets, 0);
+  const logged = exercises.reduce((sum, e) => sum + Math.min(e.sets, loggedFor(e).length), 0);
+  const progress = started && planned > 0 && h('div', { class: 'progressed' },
+    `${logged} of ${planned} sets`, h('span', { class: 'bar' }, h('i', { style: `transform: scaleX(${logged / planned})` })));
 
   const light = exercises.some((e) => planFor(e, { usual: false }).light);
   const usual = Boolean(active?.usual);
@@ -65,6 +71,7 @@ export function todayScreen(render) {
     days.length > 1
       ? pick('Workout', days.map((day) => [day, DAY_NAMES[day]]), next.day, (day) => { pickDay(day); render(); }, title)
       : title,
+    progress,
     h('div', { class: 'scroll' },
       remind && h('div', { class: 'prompt' },
         h('span', null, state.lastBackup ? `Last backup ${dateText(state.lastBackup, today())}` : 'No backup yet'),

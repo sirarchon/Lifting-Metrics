@@ -58,7 +58,7 @@ export function fridgeScreen() {
   show();
 
   return h('main', { class: 'screen fridge' },
-    h('div', { class: 'top' }, h('span', null, 'Fridge'), label),
-    h('h1', null, 'Snacks'), list, camera, main);
+    h('div', { class: 'top' }, h('button', { class: 'back', onclick: () => go('setup') }, 'Setup'), label),
+    h('h1', null, 'Fridge snacks'), list, camera, main);
 }
 let refresh = () => {};

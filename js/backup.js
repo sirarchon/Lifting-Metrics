@@ -37,7 +37,8 @@ const goodGym = (g) =>
 const goodExercise = (e) =>
   e && isText(e.id) && isText(e.name) && DAYS.includes(e.day) && RULES.includes(e.rule) &&
   EQUIPMENT.includes(e.equipment) && Array.isArray(e.gyms) && e.gyms.every((g) => g in GYMS) &&
-  isCount(e.sets) && isCount(e.low) && isCount(e.high) && e.low <= e.high && maybe(isNumber)(e.goal);
+  isCount(e.sets) && isCount(e.low) && isCount(e.high) && e.low <= e.high && maybe(isNumber)(e.goal) &&
+  maybe((v) => typeof v === 'string')(e.note);
 
 const goodSet = (s) =>
   s && isText(s.id) && isNumber(s.at) && isDate(s.date) && isText(s.session) && isText(s.exercise) &&

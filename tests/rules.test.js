@@ -2,7 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   nextDay, metRule, planExercise, fillSet, stepWeight, lighterWeight, isBackFromBreak,
-  goalEstimate, progressPoints, moveExercise, nextSetNumber, fromDayNumber, dayNumber,
+  goalEstimate, progressPoints, moveExercise, workoutSummary, monthDays, stepMonth, nextSetNumber, fromDayNumber, dayNumber,
 } from '../js/rules.js';
 
 const gear = {
@@ -278,6 +278,36 @@ describe('goals', () => {
     assert.equal(point([50, 6], [55, 6], [45, 9]).value, 55);
     assert.equal(point([55, 6], [50, 10]).best.weight, 50);
     assert.ok(point([50, 10]).value > point([50, 6]).value);
+  });
+});
+
+describe('finishing', () => {
+  const sum = (sets, session) => workoutSummary({ sets, exercises: [press], session });
+  const week = [...done(press, '2026-12-01', [[50, 8], [50, 8]]), ...done(press, '2026-12-08', [[50, 9], [45, 10]])];
+
+  test('counts the workout', () => {
+    const { sets, lifts, day, date, minutes } = sum(week, 'push-2026-12-08');
+    assert.deepEqual({ sets, lifts, day, date, minutes }, { sets: 2, lifts: ['press'], day: 'push', date: '2026-12-08', minutes: 1 });
+  });
+  test('a best has to beat an earlier session', () => {
+    assert.equal(sum(week, 'push-2026-12-08').bests[0].set.reps, 9);
+    assert.deepEqual(sum(week, 'push-2026-12-01').bests, []);
+    const same = [...done(press, '2026-12-01', [[50, 8]]), ...done(press, '2026-12-08', [[50, 8]])];
+    assert.deepEqual(sum(same, 'push-2026-12-08').bests, []);
+  });
+  test('nothing logged', () => assert.equal(sum(week, 'other'), null));
+});
+
+describe('calendar', () => {
+  test('weeks start on Sunday', () => {
+    const days = monthDays('2026-12'); // December 1 2026 is a Tuesday
+    assert.deepEqual(days.slice(0, 3), [null, null, '2026-12-01']);
+    assert.equal(days.length, 33);
+    assert.equal(monthDays('2028-02').at(-1), '2028-02-29');
+  });
+  test('months step over the new year', () => {
+    assert.equal(stepMonth('2026-12', 1), '2027-01');
+    assert.equal(stepMonth('2026-01', -1), '2025-12');
   });
 });
 

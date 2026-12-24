@@ -18,6 +18,16 @@ export const dayNumber = (date) => {
   return Date.UTC(y, m - 1, d) / 86400000;
 };
 export const fromDayNumber = (n) => new Date(n * 86400000).toISOString().slice(0, 10);
+// '2026-12' as dates, with nulls in front so each week starts on Sunday.
+export function monthDays(month) {
+  const first = dayNumber(`${month}-01`);
+  const length = dayNumber(`${stepMonth(month, 1)}-01`) - first;
+  return [...Array((first + 4) % 7).fill(null), ...Array.from({ length }, (_, i) => fromDayNumber(first + i))];
+}
+export function stepMonth(month, by) {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1 + by, 1)).toISOString().slice(0, 7);
+}
 export const daysBetween = (from, to) => dayNumber(to) - dayNumber(from);
 
 // ---------- sessions ----------
@@ -275,10 +285,34 @@ export function strength(exercise, set) {
   return (set.weight * (1 + set.reps / 30)) / (1 + exercise.low / 30);
 }
 
+const strongest = (exercise, session) =>
+  session.sets.reduce((a, b) => (strength(exercise, b) > strength(exercise, a) ? b : a));
+
+// What to show when a workout ends. A best needs an earlier session to beat.
+export function workoutSummary({ sets, exercises, session }) {
+  const mine = sets.filter((s) => s.session === session);
+  if (!mine.length) return null;
+  const times = mine.map((s) => s.at);
+  const lifts = [...new Set(mine.map((s) => s.exercise))];
+  const bests = lifts.flatMap((id) => {
+    const exercise = exercises.find((e) => e.id === id);
+    const all = exercise ? exerciseSessions(sets, exercise) : [];
+    const at = all.findIndex((s) => s.id === session);
+    if (at < 1) return [];
+    const set = strongest(exercise, all[at]);
+    const before = Math.max(...all.slice(0, at).map((s) => strength(exercise, strongest(exercise, s))));
+    return strength(exercise, set) > before + 1e-9 ? [{ exercise, set }] : [];
+  });
+  return {
+    day: mine[0].day, date: mine[0].date, sets: mine.length, lifts, bests,
+    minutes: Math.max(1, Math.round((Math.max(...times) - Math.min(...times)) / 60000)),
+  };
+}
+
 // One point per session, from its strongest set.
 export function progressPoints(sets, exercise) {
   return exerciseSessions(sets, exercise).map((s) => {
-    const best = s.sets.reduce((a, b) => (strength(exercise, b) > strength(exercise, a) ? b : a));
+    const best = strongest(exercise, s);
     return { date: s.date, value: strength(exercise, best), best };
   });
 }

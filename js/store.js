@@ -218,6 +218,11 @@ export function moveInDay(id, direction) {
   return save(['exercises']);
 }
 
+export function setNote(id, note) {
+  exerciseById(id).note = note;
+  return save(['exercises']);
+}
+
 export function setRest(seconds) {
   state.restSeconds = seconds;
   return save(['restSeconds']);

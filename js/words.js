@@ -2,7 +2,6 @@
 import { dayNumber } from './rules.js';
 
 export const DAY_NAMES = { push: 'Push', pull: 'Pull', legs: 'Legs', rest: 'Rest', any: 'Every day' };
-export const RULE_NAMES = { strict: 'Every set', loose: 'Top set', timed: 'Timed' };
 export const EQUIPMENT_NAMES = { dumbbell: 'Dumbbells', barbell: 'Barbell', machine: 'Machine', body: 'Body weight' };
 export const UNITS = { weight: 'lb', reps: 'reps', seconds: 'sec' };
 
@@ -19,6 +18,11 @@ export function setsText(sets) {
 }
 
 export const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
+const written = (date, options) => new Date(dayNumber(date) * 86400000).toLocaleDateString('en-US', { timeZone: 'UTC', ...options });
+export const weekdayText = (date) => written(date, { weekday: 'short', month: 'short', day: 'numeric' });
+export const monthText = (month, today) =>
+  written(`${month}-01`, { month: 'long', ...(month.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }) });
 
 export function dateText(date, today) {
   const d = new Date(dayNumber(date) * 86400000);

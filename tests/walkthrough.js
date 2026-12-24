@@ -69,7 +69,10 @@ export async function run() {
 
   for (let i = 0; i < 40 && text('.main') === 'Done'; i++) await tap('Done');
   check('the last set leads to Finish', text('.main') === 'Finish' && text('h1') === 'Push');
+  check('finished lifts are ticked off', document.querySelectorAll('.check').length === 6 && text('.progressed') === '18 of 18 sets');
   await tap('Finish');
+  check('Finish sums up the workout', text('h1') === 'Push' && text('.top span') === 'Finished' && text('.tiles').startsWith('18sets6lifts'), text('.tiles'));
+  await tap('Done');
   check('then Pull is next', text('h1') === 'Pull' && text('.top span') === 'Next');
 
   await fill({ endDaysAgo: 5, lastDay: 'push', workouts: 9 });
@@ -92,6 +95,7 @@ export async function run() {
   await goTo('setup');
   await tapRow('Exercises');
   await tapRow('Bicep curls');
+  await tap('More options');
   await tap('Full gym');
   await tap('Save');
   check('saving an exercise returns to the list', text('h1') === 'Exercises');
@@ -112,15 +116,15 @@ export async function run() {
   check('last time is shown', /^Last \d+ × \d+, /.test(text('.last')), text('.last'));
   check('no rest before the first set', !document.querySelector('.rest'));
   await tap('Done');
-  check('a set starts the rest', /^Rest 1:(30|29)$/.test(text('.rest')), text('.rest'));
+  check('a set starts the rest', /^1:(30|29)$/.test(text('.rest b')), text('.rest b'));
   await goTo('today');
   check('a started workout can only be continued', text('.main') === 'Continue' && !document.body.textContent.includes('Finish'));
   check('the day is fixed once a set is logged', !document.querySelector('select[aria-label="Workout"]'));
   await tap('Continue');
-  check('the rest carries on', /^Rest 1:2\d$/.test(text('.rest')), text('.rest'));
+  check('the rest carries on', /^1:2\d$/.test(text('.rest b')), text('.rest b'));
   state.restUntil = Date.now() - 1000;
   await wait(400);
-  check('then says Go', text('.rest') === 'Go');
+  check('then says Go', text('.rest b') === 'Go');
   await press(document.querySelector('.rest'));
   check('and a tap hides it', !document.querySelector('.rest') && state.restUntil === null);
   await goTo('today');
@@ -148,6 +152,40 @@ export async function run() {
   const days = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
   const nagged = async (date) => { state.lastBackup = date; await goTo('setup'); await goTo('today'); return buttons().some((b) => b.textContent === 'Back up'); };
   check('an old backup brings a reminder', (await nagged(days(20))) && !(await nagged(days(3))));
+
+  await goTo('today');
+  await press(document.querySelector('.main'));
+  await tap('Add note');
+  const note = document.querySelector('.recall input');
+  note.value = 'Seat at 4';
+  note.blur();
+  await wait(100);
+  Object.assign(state, { exercises: [] });
+  await load();
+  check('a note is saved', text('.note') === 'Seat at 4' && state.exercises.some((e) => e.note === 'Seat at 4'));
+  await goTo('today');
+
+  await goTo('history');
+  const workout = [...document.querySelectorAll('.past')].at(-1); // a full one, not today's single set
+  const lifted = document.querySelectorAll('.lifted').length;
+  const inMonth = document.querySelectorAll('.past').length;
+  check('the calendar marks the days lifted', lifted > 0 && lifted <= inMonth, `${lifted} days, ${inMonth} workouts`);
+  await press(workout);
+  await tapNth('.lift .cell', 0);
+  const total = state.sets.length;
+  const fixed = decodeURIComponent(location.hash.split('/')[2]);
+  const old = state.sets.find((s) => s.id === fixed).reps;
+  await tapNth('.step.plus', 1);
+  await tap('Save');
+  Object.assign(state, { sets: [] });
+  await load();
+  check('an old set can be fixed', state.sets.find((s) => s.id === fixed).reps === old + 1 && location.hash.split('/').length === 2);
+  await tapNth('.lift .cell', 0);
+  await tap('Remove set');
+  check('or removed', state.sets.length === total - 1);
+  await tap('Undo remove');
+  check('and put back again', state.sets.length === total && state.sets.some((s) => s.id === fixed));
+  await tap('History');
 
   await goTo('progress');
   await choose('Lift', 'shoulder-press');
