@@ -1,4 +1,4 @@
-import { h, s } from '../dom.js';
+import { h, s, pick } from '../dom.js';
 import { UNITS, dateText } from '../words.js';
 import { measure, progressPoints, goalEstimate, dayNumber } from '../rules.js';
 import { state, today, exerciseById } from '../store.js';
@@ -26,19 +26,18 @@ export function progressScreen(render) {
     ? `Reached ${dateText(estimate.reached, today())}`
     : estimate ? `Around ${dateText(estimate.date, today())}` : 'No date yet';
 
-  const select = h('select', { 'aria-label': 'Switch lift', onchange: () => { chosen = select.value; render(); } },
-    lifts.map((e) => h('option', { value: e.id }, e.name)));
-  select.value = lift.id;
+  const title = h('h1', null, lift.name);
 
   return h('main', { class: 'screen progress' },
     h('div', { class: 'top' }, h('span', null, 'Progress'), when),
-    h('h1', null, lift.name),
+    lifts.length > 1
+      ? pick('Lift', lifts.map((e) => [e.id, e.name]), lift.id, (id) => { chosen = id; render(); }, title)
+      : title,
     last
       ? h('p', { class: 'now' }, number, h('span', { class: 'unit' }, unit))
       : h('p', { class: 'now none' }, 'Nothing logged'),
     h('div', { class: 'plot' }, last && chart(points, lift.goal, unit, read)),
-    lift.goal && h('p', { class: 'goal' }, h('span', null, `Goal ${lift.goal} ${unit}`), h('span', null, goalDate)),
-    h('div', { class: 'main switch' }, 'Switch lift', select));
+    lift.goal && h('p', { class: 'goal' }, h('span', null, `Goal ${lift.goal} ${unit}`), h('span', null, goalDate)));
 }
 
 // Round steps, so the lines behind the chart sit on numbers people use.
@@ -48,7 +47,8 @@ function ticks(low, high) {
   const step = [1, 2, 5, 10].map((m) => m * size).find((v) => v >= rough);
   const list = [];
   for (let v = Math.floor(low / step) * step; v < high + step; v += step) list.push(Number(v.toFixed(6)));
-  return list;
+  // The same weight every time still needs a line above and below it.
+  return list.length > 1 ? list : [list[0] - step, list[0], list[0] + step];
 }
 
 function chart(points, goal, unit, read) {

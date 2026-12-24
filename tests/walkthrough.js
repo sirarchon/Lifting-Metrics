@@ -21,6 +21,13 @@ const text = (selector) => document.querySelector(selector)?.textContent;
 const shown = () => [...document.querySelectorAll('.number')].map((i) => Number(i.value));
 const goTo = async (hash) => { location.hash = hash; await wait(300); };
 
+const choose = async (label, value) => {
+  const select = document.querySelector(`select[aria-label="${label}"]`);
+  select.value = value;
+  select.dispatchEvent(new Event('change'));
+  await wait(100);
+};
+
 export async function run() {
   const results = {};
   const check = (name, ok, detail = '') => (results[name] = ok ? `ok ${detail}`.trim() : `FAILED ${detail}`);
@@ -83,20 +90,16 @@ export async function run() {
   await goTo('today');
   const atHome = curls();
   await goTo('setup');
+  await tapRow('Exercises');
   await tapRow('Bicep curls');
   await tap('Full gym');
   await tap('Save');
-  await tap('Full gym');
+  check('saving an exercise returns to the list', text('h1') === 'Exercises');
   await goTo('today');
+  await choose('Gym', 'full');
   check('switching gyms keeps shared history',
     text('h1') === 'Pull' && text('.top span:last-child') === 'Full gym' && Boolean(atHome) && curls() === atHome, `${atHome} at both`);
 
-  const choose = async (label, value) => {
-    const select = document.querySelector(`select[aria-label="${label}"]`);
-    select.value = value;
-    select.dispatchEvent(new Event('change'));
-    await wait(100);
-  };
   await choose('Gym', 'home');
   check('the gym switches from Today', state.gym === 'home' && text('.top span:last-child') === 'Home');
 
@@ -123,7 +126,15 @@ export async function run() {
   await tap('Finish early');
   check('the cycle carries on from the picked day', text('h1') === 'Pull' && state.picked === null);
 
+  await goTo('progress');
+  await choose('Lift', 'shoulder-press');
+  check('the title switches lifts', text('h1') === 'Shoulder press');
+  check('a flat history still draws', !document.querySelector('.plot').innerHTML.includes('NaN'));
   await goTo('setup');
+  await tapRow('Full gym equipment');
+  check('either gym can be edited', text('h1') === 'Full gym equipment');
+
+  await goTo('setup/exercises');
   await tap('Reorder');
   await press(document.querySelector('[aria-label="Move Lying flies up"]'));
   await tap('Done');

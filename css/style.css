@@ -73,8 +73,10 @@ h2 { font-size: 20px; color: var(--quiet); margin: 40px 0 4px; }
 .pick:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; }
 .top .pick { align-self: center; }
 .screen > .pick { color: var(--ink); }
-.screen > .pick .day { padding-right: 0; }
+.screen > .pick h1 { padding-right: 0; }
 .screen > .pick::after { width: 20px; height: 20px; border-width: 0 5px 5px 0; margin: -20px 6px 0 18px; }
+.progress > .pick { max-width: calc(100% - var(--side)); }
+.progress > .pick::after { width: 13px; height: 13px; border-width: 0 4px 4px 0; margin: -4px 4px 0 14px; }
 
 .text { min-height: 48px; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
 .text:active, .row:active, .back:active { opacity: 0.5; }
@@ -153,9 +155,9 @@ nav a[aria-current] { color: var(--ink); text-decoration: underline var(--accent
 .exercise h1 { min-height: calc(2.1em + 4px); }
 
 /* Setup */
-.gyms { display: flex; gap: 32px; padding-top: 4px; }
-.gyms button { min-height: 56px; font-size: 36px; color: var(--quiet); }
-.gyms .on, .choice .on { color: var(--ink); text-decoration: underline var(--accent) 4px; text-underline-offset: 8px; }
+.setup .field.across { min-height: 64px; padding: 6px 0; }
+.setup .label { font-size: 22px; color: var(--ink); }
+.choice .on { color: var(--ink); text-decoration: underline var(--accent) 4px; text-underline-offset: 8px; }
 .ask { display: flex; flex-wrap: wrap; gap: 4px 32px; }
 .ask p { flex-basis: 100%; font-size: 22px; padding-top: 8px; }
 
@@ -201,9 +203,6 @@ textarea.line { font-family: inherit; font-weight: inherit; line-height: 1.35; b
 .plot .trend { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
 .plot .dot { fill: var(--accent); stroke: var(--back); stroke-width: 2; }
 .goal { display: flex; justify-content: space-between; padding: 8px var(--side) 20px; font-size: 22px; }
-.switch { position: relative; }
-.switch select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 20px; }
-.switch:focus-within { outline: 3px solid var(--ink); outline-offset: -8px; }
 
 /* Fridge */
 .fridge .scroll { padding-top: 24px; }
