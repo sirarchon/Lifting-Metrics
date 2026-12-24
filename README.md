@@ -1,0 +1,36 @@
+# Lifting
+
+A personal workout tracker for the iPhone home screen. It knows the day in a push, pull, legs, rest cycle, fills in every set, and says when to add weight.
+
+Plain web files. No build step and nothing to install except Node, which runs the local server and the tests.
+
+| Command | What it does |
+| --- | --- |
+| `npm start` | Runs the app at http://localhost:5173 |
+| `npm test` | Tests the rules, backup, fridge photo and offline list |
+| `npm run stamp` | Updates `sw.js`. **Run it before publishing any change**, or phones keep the old version. The tests fail if it was forgotten |
+
+## Put it on the phone
+
+1. Push this folder to a GitHub repository. Free GitHub Pages needs it to be public. No workouts or keys are in the code.
+2. In the repository: Settings, Pages, Deploy from a branch, `main`, `/ (root)`.
+3. Open the address in Safari on the iPhone, then Share, Add to Home Screen.
+4. Always open it from the home screen. Safari and the home screen app keep separate data.
+
+Workouts live only on the phone, so export a backup from Setup now and then.
+
+## How the rules read the design doc
+
+The rules are in `js/rules.js` and starting values in `js/defaults.js`. Where the doc left room:
+
+- **One more rep** means one more on each set, up to the top of the range.
+- **Strict** needs every planned set done, so stopping after two good sets does not raise the weight.
+- **A day with no exercises at the current gym is left out.** At home that skips legs until a leg exercise is added there.
+- **Lighter start** covers each exercise's first time back, not only the first day. The session after that returns to usual weights. Light dumbbells (20 lb and under) stay the same, because 10% off rounds back to the same weight.
+- **Dead hangs** aim for one second longer than last time. They never count as a workout.
+- **A weight goal** means that weight for the bottom of the rep range. Its date uses weight and reps together, so adding reps counts as progress.
+- **A workout left open** ends by itself the next day and keeps its sets.
+
+## Fridge photo
+
+Needs internet and a Claude API key, entered in Setup on the phone. The key is kept on that phone, is sent only to `api.anthropic.com`, and is left out of backups. Use a separate key with a low spending limit, so it is easy to replace if the phone is lost.

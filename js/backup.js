@@ -1,0 +1,57 @@
+// Turning saved data into a backup file and checking one before it replaces anything.
+// No screens or storage here, so tests/backup.test.js can check it alone.
+
+import { GYMS } from './defaults.js';
+
+const APP = 'lifting-metrics';
+const DAYS = ['push', 'pull', 'legs', 'any'];
+const RULES = ['strict', 'loose', 'timed'];
+const EQUIPMENT = ['dumbbell', 'barbell', 'machine', 'body'];
+
+// The Claude API key is left out on purpose: backup files get emailed and synced.
+export function makeBackup(state, now) {
+  const { gym, gyms, exercises, sets, active, jumps } = state;
+  return JSON.stringify({ app: APP, version: 1, savedAt: now.toISOString(), gym, gyms, exercises, sets, active, jumps });
+}
+
+const isNumber = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+const isCount = (v) => Number.isInteger(v) && v >= 1;
+const isText = (v) => typeof v === 'string' && v.length > 0;
+const isDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const maybe = (check) => (v) => v === null || v === undefined || check(v);
+
+const goodGym = (g) =>
+  g && isText(g.name) && Array.isArray(g.dumbbells) && g.dumbbells.length > 0 &&
+  g.dumbbells.every((w) => isNumber(w) && w > 0) &&
+  isNumber(g.plate) && g.plate > 0 && isNumber(g.machineStep) && g.machineStep > 0 && maybe(isNumber)(g.barbellMax);
+
+const goodExercise = (e) =>
+  e && isText(e.id) && isText(e.name) && DAYS.includes(e.day) && RULES.includes(e.rule) &&
+  EQUIPMENT.includes(e.equipment) && Array.isArray(e.gyms) && e.gyms.every((g) => g in GYMS) &&
+  isCount(e.sets) && isCount(e.low) && isCount(e.high) && e.low <= e.high && maybe(isNumber)(e.goal);
+
+const goodSet = (s) =>
+  s && isText(s.id) && isNumber(s.at) && isDate(s.date) && isText(s.session) && isText(s.exercise) &&
+  DAYS.includes(s.day) && s.gym in GYMS && isCount(s.set) && isCount(s.of) &&
+  [s.weight, s.reps, s.seconds].every(maybe(isNumber));
+
+const goodActive = (a) =>
+  isText(a.id) && DAYS.includes(a.day) && isDate(a.date) && isNumber(a.startedAt);
+
+// Returns the data to restore, or null if the file is not a usable backup.
+export function readBackup(text) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!data || data.app !== APP || data.version !== 1) return null;
+  const { gym, gyms, exercises, sets, active = null, jumps = {}, savedAt } = data;
+  const good =
+    gym in GYMS && gyms && Object.keys(GYMS).every((id) => goodGym(gyms[id])) &&
+    Array.isArray(exercises) && exercises.every(goodExercise) &&
+    Array.isArray(sets) && sets.every(goodSet) &&
+    maybe(goodActive)(active) && typeof jumps === 'object';
+  return good ? { gym, gyms, exercises, sets, active, jumps: jumps ?? {}, savedAt } : null;
+}

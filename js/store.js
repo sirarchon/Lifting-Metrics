@@ -1,0 +1,252 @@
+// Everything the app remembers. It lives in `state` while the app is open and in
+// IndexedDB on the phone. Each change is saved as it happens, in one transaction,
+// so closing the app mid-workout loses nothing.
+
+import { GYMS, EXERCISES } from './defaults.js';
+import { workoutsOf, planExercise, fillSet, nextSetNumber, nextDay } from './rules.js';
+
+export const state = {
+  gym: 'home',
+  gyms: structuredClone(GYMS),
+  exercises: structuredClone(EXERCISES),
+  sets: [],
+  active: null, // the workout in progress: { id, day, date, startedAt, usual }
+  jumps: {}, // exercise id -> { session, jump }: the weight picked when it goes up
+  draft: null, // a set being adjusted but not logged: { key, values }
+  lastBackup: null,
+  apiKey: null,
+};
+const KEYS = Object.keys(state).filter((key) => key !== 'sets');
+
+// ---------- database ----------
+
+let db;
+let onError = () => {};
+export const onSaveError = (fn) => (onError = fn);
+
+const finished = (tx) =>
+  new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onabort = tx.onerror = () => reject(tx.error);
+  });
+const result = (request) =>
+  new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+
+function open() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('lifting-metrics', 1);
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore('sets', { keyPath: 'id' });
+      request.result.createObjectStore('values');
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+export async function load() {
+  db = await open();
+  const tx = db.transaction(['sets', 'values']);
+  const values = tx.objectStore('values');
+  const [sets, ...saved] = await Promise.all([
+    result(tx.objectStore('sets').getAll()),
+    ...KEYS.map((key) => result(values.get(key))),
+  ]);
+  state.sets = sets;
+  KEYS.forEach((key, i) => {
+    if (saved[i] !== undefined) state[key] = saved[i];
+  });
+  navigator.storage?.persist?.().catch(() => {});
+  closeOldWorkout();
+}
+
+async function write(fill) {
+  try {
+    // iOS can drop the connection while the app is in the background.
+    let tx;
+    try {
+      tx = db.transaction(['sets', 'values'], 'readwrite');
+    } catch {
+      db = await open();
+      tx = db.transaction(['sets', 'values'], 'readwrite');
+    }
+    fill(tx.objectStore('sets'), tx.objectStore('values'));
+    await finished(tx);
+    onError(null);
+    return true;
+  } catch (error) {
+    console.error(error);
+    onError(error);
+    return false;
+  }
+}
+
+export function save(keys, { put = [], remove = [] } = {}) {
+  const values = keys.map((key) => structuredClone(state[key]));
+  return write((sets, store) => {
+    keys.forEach((key, i) => store.put(values[i], key));
+    put.forEach((set) => sets.put(set));
+    remove.forEach((id) => sets.delete(id));
+  });
+}
+
+export function restore(data) {
+  for (const key of ['gym', 'gyms', 'exercises', 'sets', 'active', 'jumps']) state[key] = data[key];
+  state.draft = null;
+  closeOldWorkout();
+  return write((sets, store) => {
+    sets.clear();
+    state.sets.forEach((set) => sets.put(set));
+    KEYS.forEach((key) => store.put(state[key], key));
+  });
+}
+
+// ---------- today ----------
+
+export function today() {
+  const d = new Date();
+  const two = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
+// A workout left open ends by itself once the day is over. Its sets are kept.
+// The two-hour grace covers a workout that runs past midnight.
+export function closeOldWorkout() {
+  if (!state.active || state.active.date === today()) return false;
+  const lastAt = Math.max(state.active.startedAt, ...setsIn(state.active.id).map((s) => s.at));
+  if (Date.now() - lastAt < 2 * 3600 * 1000) return false;
+  state.active = null;
+  state.draft = null;
+  save(['active', 'draft']);
+  return true;
+}
+
+// ---------- reading ----------
+
+export const gear = () => state.gyms[state.gym];
+export const exerciseById = (id) => state.exercises.find((e) => e.id === id && !e.removed);
+export const setsIn = (session) => state.sets.filter((s) => s.session === session);
+export const exercisesFor = (day) =>
+  state.exercises.filter((e) => !e.removed && e.day === day && e.gyms.includes(state.gym));
+
+export function upNext() {
+  const available = ['push', 'pull', 'legs'].filter((day) => exercisesFor(day).length);
+  return nextDay({ sets: state.sets, today: today(), available });
+}
+export const workedOutToday = () => workoutsOf(state.sets).at(-1)?.date === today();
+
+// Every-day exercises group by date, because they are not part of a workout.
+export const sessionFor = (exercise) => (exercise.day === 'any' ? `any-${today()}` : state.active?.id ?? null);
+
+export function loggedFor(exercise) {
+  const session = sessionFor(exercise);
+  return state.sets
+    .filter((s) => s.exercise === exercise.id && s.session === session)
+    .sort((a, b) => a.set - b.set);
+}
+
+export function planFor(exercise, { usual = state.active?.usual ?? false } = {}) {
+  const session = sessionFor(exercise);
+  const picked = state.jumps[exercise.id];
+  return planExercise({
+    exercise, session, usual, sets: state.sets, gear: gear(), gym: state.gym, today: state.active?.date ?? today(),
+    jump: picked && picked.session === session ? picked.jump : 1,
+  });
+}
+
+export const isDone = (exercise) => nextSetNumber(loggedFor(exercise), exercise.sets) === null;
+
+const draftKey = (exercise, n) => `${sessionFor(exercise)}/${exercise.id}/${n}`;
+
+export function currentSet(exercise) {
+  const logged = loggedFor(exercise);
+  const n = nextSetNumber(logged, exercise.sets);
+  if (n === null) return null;
+  const plan = planFor(exercise);
+  const key = draftKey(exercise, n);
+  const values = state.draft?.key === key ? { ...state.draft.values } : fillSet(plan, logged, n);
+  return { n, plan, values };
+}
+
+// ---------- changing ----------
+
+const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+export function startWorkout(day) {
+  if (state.active) return;
+  state.active = { id: newId(), day, date: today(), startedAt: Date.now(), usual: false };
+  save(['active']);
+}
+
+export function finishWorkout() {
+  state.active = null;
+  state.draft = null;
+  return save(['active', 'draft']);
+}
+
+export function setUsual(day, usual) {
+  startWorkout(day);
+  state.active.usual = usual;
+  state.draft = null;
+  save(['active', 'draft']);
+}
+
+export function pickJump(exercise, jump) {
+  state.jumps[exercise.id] = { session: sessionFor(exercise), jump };
+  state.draft = null;
+  save(['jumps', 'draft']);
+}
+
+export function saveDraft(exercise, n, values) {
+  state.draft = { key: draftKey(exercise, n), values: { ...values } };
+  save(['draft']);
+}
+
+export function logSet(exercise, n, values, plan) {
+  const usualWeight = plan.light && plan.kind === 'weight'
+    ? planFor(exercise, { usual: true }).sets[n - 1]?.weight
+    : null;
+  const set = {
+    id: newId(),
+    at: Date.now(),
+    date: exercise.day === 'any' ? today() : state.active.date,
+    session: sessionFor(exercise),
+    exercise: exercise.id,
+    day: exercise.day === 'any' ? 'any' : state.active.day,
+    gym: state.gym,
+    set: n,
+    of: exercise.sets,
+    weight: values.weight,
+    reps: values.reps,
+    seconds: values.seconds,
+    light: usualWeight != null && values.weight < usualWeight,
+    usual: exercise.day !== 'any' && state.active.usual,
+  };
+  state.sets.push(set);
+  state.draft = null;
+  return save(['draft'], { put: [set] });
+}
+
+export function changeSet(id, values) {
+  const set = state.sets.find((s) => s.id === id);
+  Object.assign(set, values);
+  return save([], { put: [set] });
+}
+
+export function removeSet(id) {
+  state.sets = state.sets.filter((s) => s.id !== id);
+  return save([], { remove: [id] });
+}
+
+// Opening an exercise starts a workout. If nothing was logged, picked or adjusted,
+// going back to Today forgets it, so looking around never counts.
+export function dropUntouchedWorkout() {
+  const { active, jumps, draft } = state;
+  if (!active || active.usual || setsIn(active.id).length || draft?.key.startsWith(active.id)) return;
+  if (Object.values(jumps).some((j) => j.session === active.id)) return;
+  state.active = null;
+  save(['active']);
+}

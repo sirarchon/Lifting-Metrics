@@ -1,0 +1,274 @@
+import { h, go } from '../dom.js';
+import { DAY_NAMES, RULE_NAMES, EQUIPMENT_NAMES, UNITS, dateText } from '../words.js';
+import { measure } from '../rules.js';
+import { newExercise } from '../defaults.js';
+import { makeBackup, readBackup } from '../backup.js';
+import { state, save, restore, exerciseById, setsIn, today } from '../store.js';
+
+const DAYS = ['push', 'pull', 'legs', 'any'];
+
+export function setupScreen(render, page, id) {
+  if (page === 'exercise') return exerciseForm(id);
+  if (page === 'weights') return weightsForm();
+  if (page === 'key') return keyForm();
+  return overview(render);
+}
+
+// ---------- the main list ----------
+
+let backupStatus = '';
+let waiting = null; // a backup that was read and needs a yes before it replaces anything
+
+function overview(render) {
+  const row = (name, value, onclick) =>
+    h('li', null, h('button', { class: 'row', onclick }, h('span', { class: 'name' }, name), h('span', { class: 'value' }, value)));
+
+  const switchGym = (gym) => {
+    if (state.gym === gym) return;
+    state.gym = gym;
+    state.draft = null;
+    if (state.active && !setsIn(state.active.id).length) state.active = null;
+    save(['gym', 'draft', 'active']);
+    render();
+  };
+  const where = (e) => (e.gyms.length > 1 ? 'Both' : state.gyms[e.gyms[0]].name);
+
+  const file = h('input', {
+    type: 'file', accept: '.json,application/json', hidden: true,
+    onchange: async () => {
+      const text = await file.files[0]?.text();
+      if (text == null) return;
+      waiting = readBackup(text);
+      backupStatus = waiting ? '' : 'That file is not a backup';
+      render();
+    },
+  });
+
+  const backup = waiting
+    ? h('div', { class: 'ask' },
+        h('p', null, `Replace everything here with ${waiting.sets.length} sets${waiting.savedAt ? ` from ${dateText(waiting.savedAt.slice(0, 10), today())}` : ''}?`),
+        h('button', {
+          class: 'text', onclick: async () => {
+            const data = waiting;
+            waiting = null;
+            backupStatus = (await restore(data)) ? 'Restored' : 'Not restored';
+            render();
+          },
+        }, 'Replace'),
+        h('button', { class: 'text', onclick: () => { waiting = null; render(); } }, 'Cancel'))
+    : h('ul', { class: 'list' },
+        row('Export', state.lastBackup ? dateText(state.lastBackup, today()) : 'Never', async () => {
+          if (await exportBackup()) {
+            state.lastBackup = today();
+            backupStatus = '';
+            save(['lastBackup']);
+          }
+          render();
+        }),
+        row('Import', backupStatus, () => file.click()));
+
+  return h('main', { class: 'screen setup' },
+    h('div', { class: 'top' }, h('span', null, 'Setup')),
+    h('div', { class: 'scroll' },
+      h('div', { class: 'gyms', role: 'group', 'aria-label': 'Gym' }, Object.entries(state.gyms).map(([gym, { name }]) =>
+        h('button', { class: gym === state.gym ? 'on' : '', 'aria-pressed': String(gym === state.gym), onclick: () => switchGym(gym) }, name))),
+      DAYS.map((day) => {
+        const list = state.exercises.filter((e) => e.day === day && !e.removed);
+        return list.length > 0 && [
+          h('h2', null, DAY_NAMES[day]),
+          h('ul', { class: 'list' }, list.map((e) => row(e.name, where(e), () => go(`setup/exercise/${e.id}`)))),
+        ];
+      }),
+      h('h2', null, 'Weights'),
+      h('ul', { class: 'list' }, row(`${state.gyms[state.gym].name} equipment`, '', () => go('setup/weights'))),
+      h('h2', null, 'Backup'),
+      backup, file,
+      h('h2', null, 'Fridge'),
+      h('ul', { class: 'list' }, row('Claude API key', state.apiKey ? 'Saved' : 'Not set', () => go('setup/key')))),
+    h('button', { class: 'main', onclick: () => go('setup/exercise/new') }, 'Add exercise'));
+}
+
+async function exportBackup() {
+  const name = `lifting-${today()}.json`;
+  const file = new File([makeBackup(state, new Date())], name, { type: 'application/json' });
+  // On the phone the share sheet offers Save to Files. Elsewhere it downloads.
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+      return true;
+    } catch (error) {
+      if (error.name === 'AbortError') return false;
+    }
+  }
+  const url = URL.createObjectURL(file);
+  h('a', { href: url, download: name }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  return true;
+}
+
+// ---------- form pieces ----------
+
+const form = (title, fields, onsave, ready = () => true) => {
+  const main = h('button', { class: 'main', onclick: () => { if (ready()) { onsave(); go('setup'); } } }, 'Save');
+  const check = () => (main.disabled = !ready());
+  check();
+  return h('main', { class: 'screen form', oninput: check, onclick: check },
+    h('div', { class: 'top' }, h('button', { class: 'back', onclick: () => go('setup') }, 'Setup')),
+    h('h1', null, title),
+    h('div', { class: 'scroll' }, fields),
+    main);
+};
+const field = (label, control) => h('div', { class: 'field' }, h('span', { class: 'label' }, label), control);
+
+function choice(label, options, isOn, pick) {
+  const buttons = options.map(([value, name]) =>
+    h('button', { onclick: () => { pick(value); mark(); } }, name));
+  const mark = () => options.forEach(([value], i) => {
+    buttons[i].className = isOn(value) ? 'on' : '';
+    buttons[i].setAttribute('aria-pressed', String(isOn(value)));
+  });
+  mark();
+  return field(label, h('div', { class: 'choice', role: 'group', 'aria-label': label }, buttons));
+}
+
+function counter(label, read, change, min, max) {
+  const number = h('output', null, read());
+  const move = (by) => {
+    change(Math.min(max(), Math.max(min(), read() + by)));
+    number.textContent = read();
+  };
+  return h('div', { class: 'field across' }, h('span', { class: 'label' }, label),
+    h('div', { class: 'counter' },
+      h('button', { class: 'step minus', 'aria-label': `Fewer: ${label}`, onclick: () => move(-1) }), number,
+      h('button', { class: 'step plus', 'aria-label': `More: ${label}`, onclick: () => move(1) })));
+}
+
+// Reads a positive number, or null when the box is empty or makes no sense.
+const toNumber = (text) => {
+  const n = Number(text.trim().replace(',', '.'));
+  return text.trim() && Number.isFinite(n) && n > 0 ? n : null;
+};
+const numberField = (label, unit, value, oninput) =>
+  h('label', { class: 'field across' }, h('span', { class: 'label' }, label),
+    h('span', { class: 'amount' },
+      h('input', { type: 'text', inputmode: 'decimal', value: value ?? '', placeholder: 'None', autocomplete: 'off', oninput: (e) => oninput(e.target.value) }),
+      h('span', { class: 'unit' }, unit)));
+
+// ---------- one exercise ----------
+
+function exerciseForm(id) {
+  const existing = exerciseById(id);
+  const e = existing ? structuredClone(existing) : newExercise({ name: '', day: 'push', gyms: [state.gym] });
+  let goalText = e.goal ?? '';
+  const details = h('div');
+
+  const showDetails = () => {
+    const kind = measure(e);
+    details.replaceChildren(...[
+      e.rule !== 'timed' && choice('Equipment', Object.entries(EQUIPMENT_NAMES), (v) => e.equipment === v, (v) => {
+        if ((v === 'body') !== (e.equipment === 'body')) goalText = '';
+        e.equipment = v;
+        showDetails();
+      }),
+      counter('Sets', () => e.sets, (v) => (e.sets = v), () => 1, () => 10),
+      e.rule !== 'timed' && counter('Lowest reps', () => e.low, (v) => (e.low = v), () => 1, () => e.high),
+      e.rule !== 'timed' && counter('Highest reps', () => e.high, (v) => (e.high = v), () => e.low, () => 30),
+      numberField('Goal', UNITS[kind], goalText, (text) => (goalText = text)),
+    ].filter(Boolean));
+  };
+  showDetails();
+
+  const remove = existing && h('button', {
+    class: 'text end', onclick: () => {
+      if (remove.dataset.sure) {
+        existing.removed = true;
+        save(['exercises']);
+        return go('setup');
+      }
+      remove.dataset.sure = 'yes';
+      remove.textContent = 'Tap again to remove';
+    },
+  }, 'Remove exercise');
+
+  return form(existing ? existing.name : 'Add exercise', [
+    h('label', { class: 'field' }, h('span', { class: 'label' }, 'Name'),
+      h('input', { class: 'line', type: 'text', value: e.name, autocomplete: 'off', oninput: (ev) => (e.name = ev.target.value) })),
+    choice('Day', DAYS.map((d) => [d, DAY_NAMES[d]]), (v) => e.day === v, (v) => (e.day = v)),
+    choice('Gym', Object.entries(state.gyms).map(([g, { name }]) => [g, name]), (v) => e.gyms.includes(v), (v) => {
+      const gyms = e.gyms.includes(v) ? e.gyms.filter((g) => g !== v) : [...e.gyms, v];
+      if (gyms.length) e.gyms = gyms;
+    }),
+    choice('Goes up after', Object.entries(RULE_NAMES), (v) => e.rule === v, (v) => {
+      if ((v === 'timed') !== (e.rule === 'timed')) goalText = '';
+      if (v === 'timed') e.equipment = 'body';
+      else if (e.rule === 'timed') e.equipment = existing && existing.rule !== 'timed' ? existing.equipment : 'dumbbell';
+      e.rule = v;
+      showDetails();
+    }),
+    details, remove,
+  ], () => {
+    e.name = e.name.trim();
+    e.goal = toNumber(String(goalText));
+    saveExercise(e, existing);
+  }, () => e.name.trim() !== '');
+}
+
+function saveExercise(e, existing) {
+  const same = state.exercises.find((other) => other !== existing && other.name.toLowerCase() === e.name.toLowerCase());
+  if (existing) Object.assign(existing, e);
+  else if (same) {
+    // The same name is the same exercise, so its history carries on.
+    const gyms = same.removed ? e.gyms : [...new Set([...same.gyms, ...e.gyms])];
+    Object.assign(same, e, { id: same.id, gyms, removed: false });
+  } else {
+    const base = e.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'exercise';
+    let id = base;
+    for (let n = 2; id === 'new' || state.exercises.some((other) => other.id === id); n++) id = `${base}-${n}`;
+    state.exercises.push({ ...e, id });
+  }
+  state.draft = null;
+  save(['exercises', 'draft']);
+}
+
+// ---------- weights at this gym ----------
+
+function weightsForm() {
+  const gym = state.gyms[state.gym];
+  const text = {
+    dumbbells: gym.dumbbells.join(', '), plate: gym.plate, barbellMax: gym.barbellMax ?? '', machineStep: gym.machineStep,
+  };
+  const dumbbells = () => {
+    const parts = text.dumbbells.split(/[\s,]+/).filter(Boolean).map(toNumber);
+    return parts.length && parts.every(Boolean) ? [...new Set(parts)].sort((a, b) => a - b) : null;
+  };
+  const number = (key, label) => numberField(label, 'lb', text[key], (value) => (text[key] = value));
+
+  return form(`${gym.name} weights`, [
+    h('label', { class: 'field' }, h('span', { class: 'label' }, 'Dumbbells'),
+      h('textarea', { class: 'line', rows: 4, inputmode: 'text', autocomplete: 'off', value: text.dumbbells, oninput: (e) => (text.dumbbells = e.target.value) })),
+    number('plate', 'Smallest plate'),
+    number('barbellMax', 'Most on a barbell'),
+    number('machineStep', 'Machine step'),
+  ], () => {
+    Object.assign(gym, {
+      dumbbells: dumbbells(), plate: toNumber(String(text.plate)),
+      barbellMax: toNumber(String(text.barbellMax)), machineStep: toNumber(String(text.machineStep)),
+    });
+    save(['gyms']);
+  }, () => Boolean(dumbbells() && toNumber(String(text.plate)) && toNumber(String(text.machineStep)) &&
+    (String(text.barbellMax).trim() === '' || toNumber(String(text.barbellMax)))));
+}
+
+// ---------- the key for the fridge photo ----------
+
+function keyForm() {
+  let key = '';
+  return form('Claude API key', [
+    h('label', { class: 'field' }, h('span', { class: 'label' }, 'Stays on this phone'),
+      h('input', { class: 'line', type: 'password', autocomplete: 'off', placeholder: state.apiKey ? 'Saved' : '', oninput: (e) => (key = e.target.value.trim()) })),
+    state.apiKey && h('button', { class: 'text end', onclick: () => { state.apiKey = null; save(['apiKey']); go('setup'); } }, 'Remove key'),
+  ], () => {
+    state.apiKey = key;
+    save(['apiKey']);
+  }, () => key !== '');
+}
