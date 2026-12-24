@@ -3,7 +3,7 @@
 // so closing the app mid-workout loses nothing.
 
 import { GYMS, EXERCISES } from './defaults.js';
-import { workoutsOf, planExercise, fillSet, nextSetNumber, nextDay } from './rules.js';
+import { workoutsOf, exerciseSessions, planExercise, fillSet, nextSetNumber, nextDay, moveExercise } from './rules.js';
 
 export const state = {
   gym: 'home',
@@ -13,6 +13,9 @@ export const state = {
   active: null, // the workout in progress: { id, day, date, startedAt, usual }
   jumps: {}, // exercise id -> { session, jump }: the weight picked when it goes up
   draft: null, // a set being adjusted but not logged: { key, values }
+  picked: null, // a day chosen by hand instead of the next one: { day, date }
+  restSeconds: 90, // rest between sets, 0 for no timer
+  restUntil: null, // when the current rest ends
   lastBackup: null,
   apiKey: null,
 };
@@ -95,7 +98,8 @@ export function save(keys, { put = [], remove = [] } = {}) {
 
 export function restore(data) {
   for (const key of ['gym', 'gyms', 'exercises', 'sets', 'active', 'jumps']) state[key] = data[key];
-  state.draft = null;
+  state.restSeconds = data.restSeconds ?? state.restSeconds; // older backups do not have it
+  state.draft = state.picked = state.restUntil = null;
   closeOldWorkout();
   return write((sets, store) => {
     sets.clear();
@@ -118,9 +122,7 @@ export function closeOldWorkout() {
   if (!state.active || state.active.date === today()) return false;
   const lastAt = Math.max(state.active.startedAt, ...setsIn(state.active.id).map((s) => s.at));
   if (Date.now() - lastAt < 2 * 3600 * 1000) return false;
-  state.active = null;
-  state.draft = null;
-  save(['active', 'draft']);
+  clearWorkout();
   return true;
 }
 
@@ -132,10 +134,15 @@ export const setsIn = (session) => state.sets.filter((s) => s.session === sessio
 export const exercisesFor = (day) =>
   state.exercises.filter((e) => !e.removed && e.day === day && e.gyms.includes(state.gym));
 
+const availableDays = () => ['push', 'pull', 'legs'].filter((day) => exercisesFor(day).length);
+const suggested = () => nextDay({ sets: state.sets, today: today(), available: availableDays() });
+
 export function upNext() {
-  const available = ['push', 'pull', 'legs'].filter((day) => exercisesFor(day).length);
-  return nextDay({ sets: state.sets, today: today(), available });
+  const picked = state.picked?.date === today() ? state.picked.day : null;
+  return nextDay({ sets: state.sets, today: today(), available: availableDays(), picked });
 }
+// Rest is only offered when it is what comes next, as the way back from another pick.
+export const dayChoices = () => [...availableDays(), ...(suggested().day === 'rest' ? ['rest'] : [])];
 export const workedOutToday = () => workoutsOf(state.sets).at(-1)?.date === today();
 
 // Every-day exercises group by date, because they are not part of a workout.
@@ -147,6 +154,9 @@ export function loggedFor(exercise) {
     .filter((s) => s.exercise === exercise.id && s.session === session)
     .sort((a, b) => a.set - b.set);
 }
+
+export const lastTime = (exercise) =>
+  exerciseSessions(state.sets, exercise).findLast((s) => s.id !== sessionFor(exercise)) ?? null;
 
 export function planFor(exercise, { usual = state.active?.usual ?? false } = {}) {
   const session = sessionFor(exercise);
@@ -181,10 +191,40 @@ export function startWorkout(day) {
   save(['active']);
 }
 
-export function finishWorkout() {
-  state.active = null;
+function clearWorkout() {
+  state.active = state.draft = state.picked = state.restUntil = null;
+  return save(['active', 'draft', 'picked', 'restUntil']);
+}
+export const finishWorkout = clearWorkout;
+
+// Only offered before the first set, so there is never anything logged to lose.
+export function pickDay(day) {
+  state.picked = day === suggested().day ? null : { day, date: today() };
+  state.active = state.draft = null;
+  return save(['picked', 'active', 'draft']);
+}
+
+export function switchGym(gym) {
+  if (state.gym === gym) return;
+  state.gym = gym;
   state.draft = null;
-  return save(['active', 'draft']);
+  if (state.active && !setsIn(state.active.id).length) state.active = null;
+  save(['gym', 'draft', 'active']);
+}
+
+export function moveInDay(id, direction) {
+  state.exercises = moveExercise(state.exercises, id, direction);
+  return save(['exercises']);
+}
+
+export function setRest(seconds) {
+  state.restSeconds = seconds;
+  return save(['restSeconds']);
+}
+
+export function skipRest() {
+  state.restUntil = null;
+  return save(['restUntil']);
 }
 
 export function setUsual(day, usual) {
@@ -227,7 +267,8 @@ export function logSet(exercise, n, values, plan) {
   };
   state.sets.push(set);
   state.draft = null;
-  return save(['draft'], { put: [set] });
+  state.restUntil = state.restSeconds ? set.at + state.restSeconds * 1000 : null;
+  return save(['draft', 'restUntil'], { put: [set] });
 }
 
 export function changeSet(id, values) {

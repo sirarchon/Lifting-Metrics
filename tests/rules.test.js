@@ -2,7 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   nextDay, metRule, planExercise, fillSet, stepWeight, lighterWeight, isBackFromBreak,
-  goalEstimate, progressPoints, nextSetNumber, fromDayNumber, dayNumber,
+  goalEstimate, progressPoints, moveExercise, nextSetNumber, fromDayNumber, dayNumber,
 } from '../js/rules.js';
 
 const gear = {
@@ -34,6 +34,13 @@ describe('which day comes up', () => {
   const did = (day, date) => done({ ...press, day }, date, [[50, 8]]);
   const day = (sets, today, available = all) => nextDay({ sets, today, available });
 
+  test('a picked day wins, unless this gym has nothing for it', () => {
+    const sets = did('push', '2026-12-01');
+    const pick = (picked, available = all) => nextDay({ sets, today: '2026-12-02', available, picked });
+    assert.deepEqual(pick('legs'), { day: 'legs', start: 'legs' });
+    assert.equal(pick('legs', ['push', 'pull']).day, 'pull');
+    assert.equal(pick(null).day, 'pull');
+  });
   test('starts with push', () => assert.equal(day([], '2026-12-01').day, 'push'));
   test('goes push, pull, legs, rest, push', () => {
     assert.equal(day(did('push', '2026-12-01'), '2026-12-02').day, 'pull');
@@ -258,5 +265,23 @@ describe('goals', () => {
   });
   test('chart points use the heaviest set', () => {
     assert.deepEqual(progressPoints(weekly([[[50, 6], [55, 6], [45, 9]]]), press), [{ date: '2026-10-01', value: 55 }]);
+  });
+});
+
+describe('exercise order', () => {
+  const list = [
+    { id: 'a', day: 'push' }, { id: 'x', day: 'pull' }, { id: 'gone', day: 'push', removed: true },
+    { id: 'b', day: 'push' }, { id: 'c', day: 'push' },
+  ];
+  const push = (l) => l.filter((e) => e.day === 'push' && !e.removed).map((e) => e.id).join('');
+  test('moves past the next one on the same day', () => {
+    assert.equal(push(moveExercise(list, 'a', 1)), 'bac');
+    assert.equal(push(moveExercise(list, 'c', -1)), 'acb');
+    assert.equal(moveExercise(list, 'a', 1)[1].id, 'x');
+  });
+  test('stops at the ends', () => {
+    assert.equal(push(moveExercise(list, 'a', -1)), 'abc');
+    assert.equal(push(moveExercise(list, 'c', 1)), 'abc');
+    assert.equal(push(list), 'abc');
   });
 });

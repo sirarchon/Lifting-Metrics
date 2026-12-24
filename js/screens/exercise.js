@@ -1,11 +1,12 @@
 import { h, go, replace } from '../dom.js';
-import { setText, UNITS } from '../words.js';
+import { setText, setsText, UNITS } from '../words.js';
 import { measure, stepWeight } from '../rules.js';
 import {
-  state, gear, exerciseById, exercisesFor, loggedFor, currentSet, isDone, logSet, changeSet, removeSet,
+  state, gear, exerciseById, exercisesFor, loggedFor, lastTime, currentSet, isDone, logSet, changeSet, removeSet,
   saveDraft, pickJump, startWorkout, upNext,
 } from '../store.js';
 import { stepper } from '../stepper.js';
+import { restTimer } from '../rest.js';
 
 let editing = null; // id of a finished set being fixed
 let lastTap = 0; // stops a double tap on Done from logging two sets
@@ -21,6 +22,7 @@ export function exerciseScreen(render, id) {
 
   const kind = measure(exercise);
   const logged = loggedFor(exercise);
+  const last = lastTime(exercise);
   const fixing = logged.find((s) => s.id === editing);
   if (!fixing) editing = null;
   const current = fixing ? null : currentSet(exercise);
@@ -78,7 +80,8 @@ export function exerciseScreen(render, id) {
       h('span', { 'aria-live': 'polite' },
         fixing ? `Fix set ${fixing.set}` : current ? `Set ${current.n} of ${exercise.sets}` : 'Done')),
     h('h1', null, exercise.name),
-    h('div', { class: 'sets' }, logged.map((set) =>
+    h('div', { class: 'recall' }, h('p', { class: 'last' }, last && `Last ${setsText(last.sets)}`), restTimer()),
+    h('div', { class: 'sets', hidden: choices.length > 0 }, logged.map((set) =>
       h('button', {
         class: `set${set.id === editing ? ' on' : ''}`, 'aria-label': `Set ${set.set}, ${setText(set)}. Fix`,
         onclick: () => fix(set),

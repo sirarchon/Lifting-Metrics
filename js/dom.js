@@ -15,5 +15,13 @@ function build(el, props, children) {
 export const h = (tag, props, ...children) => build(document.createElement(tag), props, children);
 export const s = (tag, props, ...children) => build(document.createElementNS(SVG, tag), props, children);
 
+// Text with the phone's own picker laid over it. options: [[value, name], ...]
+export function pick(label, options, value, onpick, shown) {
+  const select = h('select', { 'aria-label': label, onchange: () => onpick(select.value) },
+    options.map(([id, name]) => h('option', { value: id }, name)));
+  select.value = value;
+  return h('div', { class: 'pick' }, select, shown);
+}
+
 export const go = (hash) => (location.hash = hash);
 export const replace = (hash) => location.replace(`#${hash}`);

@@ -1,8 +1,8 @@
 // Keeps a copy of the app on the phone so it opens and logs without a connection.
 // VERSION and FILES are written by `npm run stamp`. Run it after any change, or
 // phones keep the old copy. `npm test` fails if it was forgotten.
-const VERSION = '36578b4c0f54';
-const FILES = ["./","css/style.css","icons/icon-180.png","icons/icon-192.png","icons/icon-512.png","js/app.js","js/backup.js","js/defaults.js","js/dom.js","js/rules.js","js/screens/exercise.js","js/screens/fridge.js","js/screens/progress.js","js/screens/setup.js","js/screens/today.js","js/snacks.js","js/stepper.js","js/store.js","js/words.js","manifest.webmanifest"];
+const VERSION = '6f2ed5aeedd8';
+const FILES = ["./","css/style.css","icons/icon-180.png","icons/icon-192.png","icons/icon-512.png","js/app.js","js/backup.js","js/defaults.js","js/dom.js","js/rest.js","js/rules.js","js/screens/exercise.js","js/screens/fridge.js","js/screens/progress.js","js/screens/setup.js","js/screens/today.js","js/snacks.js","js/stepper.js","js/store.js","js/words.js","manifest.webmanifest"];
 
 const CACHE = `lifting-${VERSION}`;
 

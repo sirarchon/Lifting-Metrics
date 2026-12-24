@@ -1,14 +1,15 @@
 import { h, go } from '../dom.js';
-import { DAY_NAMES, RULE_NAMES, EQUIPMENT_NAMES, UNITS, dateText } from '../words.js';
+import { clock, DAY_NAMES, RULE_NAMES, EQUIPMENT_NAMES, UNITS, dateText } from '../words.js';
 import { measure } from '../rules.js';
 import { newExercise } from '../defaults.js';
 import { makeBackup, readBackup } from '../backup.js';
-import { state, save, restore, exerciseById, setsIn, today } from '../store.js';
+import { state, save, restore, exerciseById, switchGym, moveInDay, setRest, today } from '../store.js';
 
 const DAYS = ['push', 'pull', 'legs', 'any'];
 
 export function setupScreen(render, page, id) {
   if (page === 'exercise') return exerciseForm(id);
+  if (page === 'order') return orderScreen(render);
   if (page === 'weights') return weightsForm();
   if (page === 'key') return keyForm();
   return overview(render);
@@ -23,14 +24,6 @@ function overview(render) {
   const row = (name, value, onclick) =>
     h('li', null, h('button', { class: 'row', onclick }, h('span', { class: 'name' }, name), h('span', { class: 'value' }, value)));
 
-  const switchGym = (gym) => {
-    if (state.gym === gym) return;
-    state.gym = gym;
-    state.draft = null;
-    if (state.active && !setsIn(state.active.id).length) state.active = null;
-    save(['gym', 'draft', 'active']);
-    render();
-  };
   const where = (e) => (e.gyms.length > 1 ? 'Both' : state.gyms[e.gyms[0]].name);
 
   const file = h('input', {
@@ -68,10 +61,10 @@ function overview(render) {
         row('Import', backupStatus, () => file.click()));
 
   return h('main', { class: 'screen setup' },
-    h('div', { class: 'top' }, h('span', null, 'Setup')),
+    h('div', { class: 'top' }, h('span', null, 'Setup'), h('button', { class: 'text', onclick: () => go('setup/order') }, 'Reorder')),
     h('div', { class: 'scroll' },
       h('div', { class: 'gyms', role: 'group', 'aria-label': 'Gym' }, Object.entries(state.gyms).map(([gym, { name }]) =>
-        h('button', { class: gym === state.gym ? 'on' : '', 'aria-pressed': String(gym === state.gym), onclick: () => switchGym(gym) }, name))),
+        h('button', { class: gym === state.gym ? 'on' : '', 'aria-pressed': String(gym === state.gym), onclick: () => { switchGym(gym); render(); } }, name))),
       DAYS.map((day) => {
         const list = state.exercises.filter((e) => e.day === day && !e.removed);
         return list.length > 0 && [
@@ -79,6 +72,8 @@ function overview(render) {
           h('ul', { class: 'list' }, list.map((e) => row(e.name, where(e), () => go(`setup/exercise/${e.id}`)))),
         ];
       }),
+      h('h2', null, 'Rest timer'),
+      counter('Between sets', () => state.restSeconds, setRest, () => 0, () => 600, 15, (v) => (v ? clock(v) : 'Off')),
       h('h2', null, 'Weights'),
       h('ul', { class: 'list' }, row(`${state.gyms[state.gym].name} equipment`, '', () => go('setup/weights'))),
       h('h2', null, 'Backup'),
@@ -86,6 +81,35 @@ function overview(render) {
       h('h2', null, 'Fridge'),
       h('ul', { class: 'list' }, row('Claude API key', state.apiKey ? 'Saved' : 'Not set', () => go('setup/key')))),
     h('button', { class: 'main', onclick: () => go('setup/exercise/new') }, 'Add exercise'));
+}
+
+// ---------- exercise order ----------
+
+function orderScreen(render) {
+  const arrow = (e, direction, able) => h('button', {
+    class: `arrow ${direction < 0 ? 'raise' : 'lower'}`, disabled: !able, 'data-move': `${e.id}/${direction}`,
+    'aria-label': `Move ${e.name} ${direction < 0 ? 'up' : 'down'}`,
+    onclick: () => {
+      moveInDay(e.id, direction);
+      render();
+      // Keep the keyboard and screen reader on the exercise that moved.
+      const now = [...document.querySelectorAll('.arrow')].filter((b) => b.dataset.move.startsWith(`${e.id}/`) && !b.disabled);
+      (now.find((b) => b.dataset.move === `${e.id}/${direction}`) ?? now[0])?.focus({ preventScroll: true });
+    },
+  });
+
+  return h('main', { class: 'screen order' },
+    h('div', { class: 'top' }, h('button', { class: 'back', onclick: () => go('setup') }, 'Setup')),
+    h('h1', null, 'Exercise order'),
+    h('div', { class: 'scroll' }, DAYS.map((day) => {
+      const list = state.exercises.filter((e) => e.day === day && !e.removed);
+      return list.length > 1 && [
+        h('h2', null, DAY_NAMES[day]),
+        h('ul', { class: 'list' }, list.map((e, i) => h('li', { class: 'row' }, h('span', { class: 'name' }, e.name),
+          h('span', { class: 'arrows' }, arrow(e, -1, i > 0), arrow(e, 1, i < list.length - 1))))),
+      ];
+    })),
+    h('button', { class: 'main', onclick: () => go('setup') }, 'Done'));
 }
 
 async function exportBackup() {
@@ -131,11 +155,11 @@ function choice(label, options, isOn, pick) {
   return field(label, h('div', { class: 'choice', role: 'group', 'aria-label': label }, buttons));
 }
 
-function counter(label, read, change, min, max) {
-  const number = h('output', null, read());
+function counter(label, read, change, min, max, step = 1, show = String) {
+  const number = h('output', null, show(read()));
   const move = (by) => {
-    change(Math.min(max(), Math.max(min(), read() + by)));
-    number.textContent = read();
+    change(Math.min(max(), Math.max(min(), read() + by * step)));
+    number.textContent = show(read());
   };
   return h('div', { class: 'field across' }, h('span', { class: 'label' }, label),
     h('div', { class: 'counter' },

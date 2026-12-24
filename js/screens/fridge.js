@@ -42,6 +42,9 @@ export function fridgeScreen() {
   function show() {
     list.replaceChildren(...(message
       ? [h('p', { class: 'message' }, message)]
+      : !snacks.length && !busy
+      ? [h('p', { class: 'message' }, 'Take a photo of your fridge and get a few high-protein snack ideas.'),
+         !state.apiKey && h('p', { class: 'hint' }, 'It uses Claude, so it needs a Claude API key first.')].filter(Boolean)
       : snacks.map((snack) => h('div', { class: 'snack' },
           h('span', { class: 'name' }, snack.name),
           h('span', { class: 'protein' }, `~${snack.protein} g`),

@@ -1,13 +1,13 @@
 # Lifting
 
-A personal workout tracker for the iPhone home screen. It knows the day in a push, pull, legs, rest cycle, fills in every set, and says when to add weight.
+A personal workout tracker for the iPhone home screen. It knows the day in a push, pull, legs, rest cycle, fills in every set, times your rest, and says when to add weight.
 
 Plain web files. No build step and nothing to install except Node, which runs the local server and the tests.
 
 | Command | What it does |
 | --- | --- |
 | `npm start` | Runs the app at http://localhost:5173 |
-| `npm test` | Tests the rules, backup, fridge photo and offline list |
+| `npm test` | Tests the rules, wording, backup, fridge photo and offline list |
 | `npm run stamp` | Updates `sw.js`. **Run it before publishing any change**, or phones keep the old version. The tests fail if it was forgotten |
 
 ## Put it on the phone
@@ -29,6 +29,8 @@ The rules are in `js/rules.js` and starting values in `js/defaults.js`. Where th
 - **Lighter start** covers each exercise's first time back, not only the first day. The session after that returns to usual weights. Light dumbbells (20 lb and under) stay the same, because 10% off rounds back to the same weight.
 - **Dead hangs** aim for one second longer than last time. They never count as a workout.
 - **A weight goal** means that weight for the bottom of the rep range. Its date uses weight and reps together, so adding reps counts as progress.
+- **Picking another day** lasts for that day only. The cycle then carries on from the workout you did.
+- **Rest** counts down after each set, 1:30 unless changed in Setup. It has no sound, and the screen stays on while an exercise is open.
 - **A workout left open** ends by itself the next day and keeps its sets.
 
 ## Fridge photo

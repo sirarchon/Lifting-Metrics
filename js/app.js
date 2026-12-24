@@ -3,6 +3,7 @@ import { load, onSaveError, closeOldWorkout, today } from './store.js';
 import { todayScreen } from './screens/today.js';
 import { exerciseScreen } from './screens/exercise.js';
 import { progressScreen } from './screens/progress.js';
+import { keepAwake } from './rest.js';
 import { fridgeScreen } from './screens/fridge.js';
 import { setupScreen } from './screens/setup.js';
 
@@ -24,6 +25,7 @@ function render({ moved = false } = {}) {
   app.replaceChildren(...[notice, el, name !== 'exercise' && h('nav', null, TABS.map(([id, label]) =>
     h('a', { href: `#${id}`, 'aria-current': (SCREENS[name] ? name : 'today') === id ? 'page' : null }, label)))].filter(Boolean));
   if (same) app.querySelector('.scroll')?.scrollTo(0, scrolled);
+  keepAwake(name === 'exercise');
   shownHash = location.hash;
   shownDate = today();
 }

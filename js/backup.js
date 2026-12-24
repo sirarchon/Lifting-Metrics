@@ -10,8 +10,8 @@ const EQUIPMENT = ['dumbbell', 'barbell', 'machine', 'body'];
 
 // The Claude API key is left out on purpose: backup files get emailed and synced.
 export function makeBackup(state, now) {
-  const { gym, gyms, exercises, sets, active, jumps } = state;
-  return JSON.stringify({ app: APP, version: 1, savedAt: now.toISOString(), gym, gyms, exercises, sets, active, jumps });
+  const { gym, gyms, exercises, sets, active, jumps, restSeconds } = state;
+  return JSON.stringify({ app: APP, version: 1, savedAt: now.toISOString(), gym, gyms, exercises, sets, active, jumps, restSeconds });
 }
 
 const isNumber = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
@@ -47,11 +47,11 @@ export function readBackup(text) {
     return null;
   }
   if (!data || data.app !== APP || data.version !== 1) return null;
-  const { gym, gyms, exercises, sets, active = null, jumps = {}, savedAt } = data;
+  const { gym, gyms, exercises, sets, active = null, jumps = {}, restSeconds, savedAt } = data;
   const good =
     gym in GYMS && gyms && Object.keys(GYMS).every((id) => goodGym(gyms[id])) &&
     Array.isArray(exercises) && exercises.every(goodExercise) &&
     Array.isArray(sets) && sets.every(goodSet) &&
-    maybe(goodActive)(active) && typeof jumps === 'object';
-  return good ? { gym, gyms, exercises, sets, active, jumps: jumps ?? {}, savedAt } : null;
+    maybe(goodActive)(active) && typeof jumps === 'object' && maybe(isNumber)(restSeconds);
+  return good ? { gym, gyms, exercises, sets, active, jumps: jumps ?? {}, restSeconds, savedAt } : null;
 }

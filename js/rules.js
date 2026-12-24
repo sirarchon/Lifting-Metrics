@@ -55,9 +55,11 @@ export const workoutsOf = (sets) => sessionsOf(sets.filter((s) => s.day !== 'any
 
 // `available` holds the days that have at least one exercise at the current gym.
 // A day with none is left out of the cycle.
+// `picked` is a day chosen by hand. It wins if this gym has exercises for it.
 // Returns { day, start }: the day to show, and the workout Start begins.
-export function nextDay({ sets, today, available }) {
+export function nextDay({ sets, today, available, picked = null }) {
   const has = (day) => available.includes(day);
+  if (has(picked)) return { day: picked, start: picked };
   if (!CYCLE.some(has)) return { day: null, start: null };
 
   const follow = (day) => {
@@ -76,6 +78,19 @@ export function nextDay({ sets, today, available }) {
     day = start;
   }
   return { day, start: day };
+}
+
+// ---------- exercise order ----------
+
+// Moves an exercise one place up (-1) or down (1) among the others on its day.
+export function moveExercise(exercises, id, direction) {
+  const list = [...exercises];
+  const from = list.findIndex((e) => e.id === id);
+  let to = from + direction;
+  while (list[to] && (list[to].removed || list[to].day !== list[from].day)) to += direction;
+  if (from < 0 || !list[to]) return exercises;
+  [list[from], list[to]] = [list[to], list[from]];
+  return list;
 }
 
 // ---------- weights the equipment allows ----------

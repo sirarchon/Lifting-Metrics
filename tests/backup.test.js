@@ -12,6 +12,7 @@ const state = {
     { id: 'b', at: 2, date: '2026-12-01', session: 'any-2026-12-01', exercise: 'dead-hangs', day: 'any', gym: 'home', set: 1, of: 3, weight: null, reps: null, seconds: 30, light: false, usual: false },
   ],
   active: { id: 'w', day: 'push', date: '2026-12-01', startedAt: 1, usual: false },
+  restSeconds: 120,
   jumps: { 'lying-flies': { session: 'w', jump: 2 } },
   draft: null,
   lastBackup: null,
@@ -20,7 +21,12 @@ const state = {
 
 test('a backup restores everything', () => {
   const back = readBackup(makeBackup(state, new Date('2026-12-02T00:00:00Z')));
-  for (const key of ['gym', 'gyms', 'exercises', 'sets', 'active', 'jumps']) assert.deepEqual(back[key], state[key], key);
+  for (const key of ['gym', 'gyms', 'exercises', 'sets', 'active', 'jumps', 'restSeconds']) assert.deepEqual(back[key], state[key], key);
+});
+
+test('a backup from before the rest timer still works', () => {
+  const { restSeconds, ...old } = JSON.parse(makeBackup(state, new Date()));
+  assert.equal(readBackup(JSON.stringify(old)).sets.length, 2);
 });
 
 test('the API key never goes in the file', () => {

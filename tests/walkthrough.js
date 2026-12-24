@@ -91,6 +91,46 @@ export async function run() {
   check('switching gyms keeps shared history',
     text('h1') === 'Pull' && text('.top span:last-child') === 'Full gym' && Boolean(atHome) && curls() === atHome, `${atHome} at both`);
 
+  const choose = async (label, value) => {
+    const select = document.querySelector(`select[aria-label="${label}"]`);
+    select.value = value;
+    select.dispatchEvent(new Event('change'));
+    await wait(100);
+  };
+  await choose('Gym', 'home');
+  check('the gym switches from Today', state.gym === 'home' && text('.top span:last-child') === 'Home');
+
+  await choose('Workout', 'push');
+  check('another day can be picked', text('h1') === 'Push');
+  await tap('Start');
+  await tap('Today');
+  check('looking around keeps the pick', text('h1') === 'Push' && !state.active);
+  await tap('Start');
+  check('last time is shown', /^Last \d+ × \d+, /.test(text('.last')), text('.last'));
+  check('no rest before the first set', !document.querySelector('.rest'));
+  await tap('Done');
+  check('a set starts the rest', /^Rest 1:(30|29)$/.test(text('.rest')), text('.rest'));
+  await goTo('today');
+  check('the day is fixed once a set is logged', !document.querySelector('select[aria-label="Workout"]'));
+  await tap('Continue');
+  check('the rest carries on', /^Rest 1:2\d$/.test(text('.rest')), text('.rest'));
+  state.restUntil = Date.now() - 1000;
+  await wait(400);
+  check('then says Go', text('.rest') === 'Go');
+  await press(document.querySelector('.rest'));
+  check('and a tap hides it', !document.querySelector('.rest') && state.restUntil === null);
+  await goTo('today');
+  await tap('Finish early');
+  check('the cycle carries on from the picked day', text('h1') === 'Pull' && state.picked === null);
+
+  await goTo('setup');
+  await tap('Reorder');
+  await press(document.querySelector('[aria-label="Move Lying flies up"]'));
+  await tap('Done');
+  Object.assign(state, { exercises: [] });
+  await load();
+  check('a new order is saved', state.exercises[0].id === 'lying-flies' && state.exercises[1].id === 'incline-dumbbell-press');
+
   await goTo('setup');
   const file = makeBackup(state, new Date());
   const kept = JSON.stringify([state.gym, state.gyms, state.exercises, state.sets]);

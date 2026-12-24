@@ -1,8 +1,8 @@
-import { h, go } from '../dom.js';
+import { h, go, pick } from '../dom.js';
 import { DAY_NAMES, setText } from '../words.js';
 import {
   state, upNext, exercisesFor, loggedFor, planFor, isDone, setsIn, startWorkout, finishWorkout,
-  setUsual, workedOutToday, dropUntouchedWorkout,
+  setUsual, workedOutToday, dropUntouchedWorkout, dayChoices, pickDay, switchGym,
 } from '../store.js';
 
 export function todayScreen(render) {
@@ -43,6 +43,11 @@ export function todayScreen(render) {
   const light = exercises.some((e) => planFor(e, { usual: false }).light);
   const usual = Boolean(active?.usual);
 
+  // The day can change until the first set is logged.
+  const days = started ? [] : dayChoices();
+  const title = h('h1', { class: 'day' }, next.day ? DAY_NAMES[next.day] : 'Nothing yet');
+  const gyms = Object.entries(state.gyms).map(([id, { name }]) => [id, name]);
+
   let action = null;
   if (!next.day) action = h('button', { class: 'main', onclick: () => go('setup') }, 'Add exercises');
   else if (started && !left.length) action = h('button', { class: 'main', onclick: finish }, 'Finish');
@@ -52,8 +57,10 @@ export function todayScreen(render) {
   return h('main', { class: 'screen today' },
     h('div', { class: 'top' },
       h('span', null, !active && workedOutToday() ? 'Next' : 'Today'),
-      h('span', null, state.gyms[state.gym].name)),
-    h('h1', { class: 'day' }, next.day ? DAY_NAMES[next.day] : 'Nothing yet'),
+      pick('Gym', gyms, state.gym, (gym) => { switchGym(gym); render(); }, h('span', null, state.gyms[state.gym].name))),
+    days.length > 1
+      ? pick('Workout', days.map((day) => [day, DAY_NAMES[day]]), next.day, (day) => { pickDay(day); render(); }, title)
+      : title,
     h('div', { class: 'scroll' },
       light && !started && h('div', { class: 'lighter' },
         h('span', null, usual ? 'Usual weights' : 'Lighter start'),
