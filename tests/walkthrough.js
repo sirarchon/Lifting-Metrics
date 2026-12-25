@@ -190,7 +190,20 @@ export async function run() {
   check('or removed', state.sets.length === total - 1);
   await tap('Undo remove');
   check('and put back again', state.sets.length === total && state.sets.some((s) => s.id === fixed));
-  await tap('History');
+  const day = state.sets.find((s) => s.id === fixed).date;
+  const ofDay = () => state.sets.filter((s) => s.date === day).length;
+  const [dayBefore, allBefore, marked] = [ofDay(), state.sets.length, Number(day.slice(8))];
+  const filled = () => [...document.querySelectorAll('.lifted, .light')].some((d) => Number(d.textContent) === marked);
+  await tap('Remove workout');
+  check('removing a workout asks first', state.sets.length === allBefore && Boolean(buttons().find((b) => b.textContent === 'Tap again to remove')));
+  await tap('Tap again to remove');
+  Object.assign(state, { sets: [] });
+  await load();
+  check('then empties only that day', location.hash === '#history' && ofDay() === 0 && state.sets.length === allBefore - dayBefore && !filled(), `${dayBefore} sets`);
+  await tap('Undo remove');
+  Object.assign(state, { sets: [] });
+  await load();
+  check('and the workout can be put back', ofDay() === dayBefore && state.sets.length === allBefore && filled());
 
   await goTo('progress');
   await choose('Lift', 'shoulder-press');

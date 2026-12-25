@@ -302,15 +302,15 @@ export function changeSet(id, values) {
   return save([], { put: [set] });
 }
 
-export function removeSet(id) {
-  state.sets = state.sets.filter((s) => s.id !== id);
-  return save([], { remove: [id] });
+export function removeSet(...ids) {
+  state.sets = state.sets.filter((s) => !ids.includes(s.id));
+  return save([], { remove: ids });
 }
 
-export function putBack(set) {
-  state.sets.push(set);
+export function putBack(...sets) {
+  state.sets.push(...sets);
   state.draft = null;
-  return save(['draft'], { put: [set] });
+  return save(['draft'], { put: sets });
 }
 
 // Opening an exercise starts a workout. If nothing was logged, picked or adjusted,

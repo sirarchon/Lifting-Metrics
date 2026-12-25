@@ -4,7 +4,7 @@ import { sessionsOf, monthDays, stepMonth } from '../rules.js';
 import { state, today, changeSet, removeSet, putBack } from '../store.js';
 import { controls, isReady, kindOf } from '../controls.js';
 
-let removed = null; // the last set removed here, so it can be put back
+let removed = null; // the last sets removed here, so they can be put back
 let month = null; // the month on show, such as '2026-12'
 
 // Looks past removed exercises too, because old sets keep their name.
@@ -21,7 +21,7 @@ export function historyScreen(render, session, setId) {
 }
 
 const undo = (render) => h('button', {
-  class: 'text', onclick: () => { putBack(removed); removed = null; render(); },
+  class: 'text', onclick: () => { putBack(...removed); removed = null; render(); },
 }, 'Undo remove');
 
 function allWorkouts(render) {
@@ -35,7 +35,7 @@ function allWorkouts(render) {
   const earliest = [monthOf(shown[0]?.date ?? today()), latest].sort()[0];
   if (!month || month < earliest || month > latest) month = latest;
   const list = shown.filter((s) => monthOf(s.date) === month);
-  const gone = removed && !sessions.some((s) => s.id === removed.session);
+  const gone = removed && !sessions.some((s) => s.id === removed[0].session);
 
   const turn = (by, name) => h('button', {
     class: `arrow ${by < 0 ? 'before' : 'after'}`, 'aria-label': name, disabled: by < 0 ? month <= earliest : month >= latest,
@@ -93,14 +93,28 @@ function oneWorkout(render, id) {
     });
   };
 
+  // Takes everything on this screen, so the day is empty on the calendar again.
+  const remove = h('button', {
+    class: 'text end', onclick: () => {
+      if (remove.dataset.sure) {
+        removed = [...workout.sets, ...(daily?.sets ?? [])];
+        removeSet(...removed.map((s) => s.id));
+        return go('history');
+      }
+      remove.dataset.sure = 'yes';
+      remove.textContent = 'Tap again to remove';
+    },
+  }, workout.day === 'any' ? 'Remove all' : 'Remove workout');
+
   return h('main', { class: 'screen history' },
     h('div', { class: 'top' }, h('button', { class: 'back', onclick: () => go('history') }, 'History'), h('span', null, weekdayText(workout.date))),
     h('h1', null, DAY_NAMES[workout.day]),
     h('div', { class: 'scroll' },
       h('p', { class: 'hint' }, 'Tap a set to fix it.'),
-      removed && [id, daily?.id].includes(removed.session) && undo(render),
+      removed && [id, daily?.id].includes(removed[0].session) && undo(render),
       h('ul', null, lifts(workout)),
-      daily && [h('h2', null, DAY_NAMES.any), h('ul', null, lifts(daily))]));
+      daily && [h('h2', null, DAY_NAMES.any), h('ul', null, lifts(daily))],
+      remove));
 }
 
 function fixSet(set) {
@@ -120,6 +134,6 @@ function fixSet(set) {
           kind, equipment: exercise.equipment, gear: state.gyms[set.gym], values,
           onchange: () => { main.disabled = !isReady(kind, values); },
         }),
-        h('button', { class: 'text remove', onclick: () => { removeSet(set.id); removed = set; back(); } }, 'Remove set'))),
+        h('button', { class: 'text remove', onclick: () => { removeSet(set.id); removed = [set]; back(); } }, 'Remove set'))),
     main);
 }
