@@ -10,6 +10,8 @@ export const state = {
   gyms: structuredClone(GYMS),
   exercises: structuredClone(EXERCISES),
   sets: [],
+  foods: [], // everything eaten: { id, at, date, name, calories, protein }
+  targets: { calories: null, protein: null }, // for one day, null for no target
   active: null, // the workout in progress: { id, day, date, startedAt, usual }
   jumps: {}, // exercise id -> { session, jump }: the weight picked when it goes up
   draft: null, // a set being adjusted but not logged: { key, values }
@@ -19,7 +21,7 @@ export const state = {
   lastBackup: null,
   apiKey: null,
 };
-const KEYS = Object.keys(state).filter((key) => key !== 'sets');
+const KEYS = Object.keys(state).filter((key) => !['sets', 'foods'].includes(key));
 
 // ---------- database ----------
 
@@ -50,15 +52,25 @@ function open() {
   });
 }
 
+// Each day's food is saved under its own key, so adding one never rewrites the rest.
+const FOOD = 'food/';
+const allFood = () => IDBKeyRange.bound(FOOD, `${FOOD}~`);
+const putFoodDay = (store, date) => {
+  const foods = state.foods.filter((f) => f.date === date);
+  return foods.length ? store.put(foods, FOOD + date) : store.delete(FOOD + date);
+};
+
 export async function load() {
   db = await open();
   const tx = db.transaction(['sets', 'values']);
   const values = tx.objectStore('values');
-  const [sets, ...saved] = await Promise.all([
+  const [sets, foods, ...saved] = await Promise.all([
     result(tx.objectStore('sets').getAll()),
+    result(values.getAll(allFood())),
     ...KEYS.map((key) => result(values.get(key))),
   ]);
   state.sets = sets;
+  state.foods = foods.flat();
   KEYS.forEach((key, i) => {
     if (saved[i] !== undefined) state[key] = saved[i];
   });
@@ -102,7 +114,8 @@ export function save(keys, { put = [], remove = [] } = {}) {
 
 export function restore(data) {
   for (const key of ['gym', 'gyms', 'exercises', 'sets', 'active', 'jumps']) state[key] = data[key];
-  state.restSeconds = data.restSeconds ?? state.restSeconds; // older backups do not have it
+  // Older backups do not have these, so what is here stays.
+  for (const key of ['restSeconds', 'foods', 'targets']) state[key] = data[key] ?? state[key];
   state.lastBackup = data.savedAt?.slice(0, 10) ?? state.lastBackup; // that file is the backup
   state.draft = state.picked = state.restUntil = null;
   closeOldWorkout();
@@ -110,6 +123,8 @@ export function restore(data) {
     sets.clear();
     state.sets.forEach((set) => sets.put(set));
     KEYS.forEach((key) => store.put(state[key], key));
+    store.delete(allFood());
+    new Set(state.foods.map((f) => f.date)).forEach((date) => putFoodDay(store, date));
   });
 }
 
@@ -306,4 +321,35 @@ export function dropUntouchedWorkout() {
   if (Object.values(jumps).some((j) => j.session === active.id)) return;
   state.active = null;
   save(['active']);
+}
+
+// ---------- food ----------
+
+const saveFood = (date) => write((sets, store) => putFoodDay(store, date));
+
+export function addFood(date, { name, calories, protein }) {
+  state.foods.push({ id: newId(), at: Date.now(), date, name, calories, protein });
+  return saveFood(date);
+}
+
+export function changeFood(id, values) {
+  const food = state.foods.find((f) => f.id === id);
+  Object.assign(food, values);
+  return saveFood(food.date);
+}
+
+export function removeFood(id) {
+  const { date } = state.foods.find((f) => f.id === id);
+  state.foods = state.foods.filter((f) => f.id !== id);
+  return saveFood(date);
+}
+
+export function putFoodBack(food) {
+  state.foods.push(food);
+  return saveFood(food.date);
+}
+
+export function setTargets(targets) {
+  state.targets = targets;
+  return save(['targets']);
 }

@@ -13,6 +13,8 @@ const state = {
   ],
   active: { id: 'w', day: 'push', date: '2026-12-01', startedAt: 1, usual: false },
   restSeconds: 120,
+  foods: [{ id: 'f', at: 3, date: '2026-12-01', name: 'Diet cola', calories: 0, protein: 0 }],
+  targets: { calories: 2600, protein: null },
   jumps: { 'lying-flies': { session: 'w', jump: 2 } },
   draft: null,
   lastBackup: null,
@@ -21,17 +23,17 @@ const state = {
 
 test('a backup restores everything', () => {
   const back = readBackup(makeBackup(state, new Date('2026-12-02T00:00:00Z')));
-  for (const key of ['gym', 'gyms', 'exercises', 'sets', 'active', 'jumps', 'restSeconds']) assert.deepEqual(back[key], state[key], key);
+  for (const key of ['gym', 'gyms', 'exercises', 'sets', 'active', 'jumps', 'restSeconds', 'foods', 'targets']) assert.deepEqual(back[key], state[key], key);
 });
 
-test('a backup from before the rest timer still works', () => {
-  const { restSeconds, ...old } = JSON.parse(makeBackup(state, new Date()));
+test('a backup from before the rest timer and food still works', () => {
+  const { restSeconds, foods, targets, ...old } = JSON.parse(makeBackup(state, new Date()));
   assert.equal(readBackup(JSON.stringify(old)).sets.length, 2);
 });
 
 test('a reminder after two weeks without a backup', () => {
   const sets = [{ date: '2026-12-01' }, { date: '2026-12-10' }];
-  const due = (lastBackup, today, list = sets) => backupDue({ sets: list, lastBackup, today });
+  const due = (lastBackup, today, list = sets) => backupDue({ logged: list, lastBackup, today });
   assert.equal(due(null, '2026-12-14'), false);
   assert.equal(due(null, '2026-12-15'), true);
   assert.equal(due('2026-12-05', '2026-12-18'), false);
@@ -58,5 +60,8 @@ test('anything else is refused', () => {
   assert.equal(change((d) => (d.sets[0].date = 'yesterday')), null);
   assert.equal(change((d) => (d.exercises[0].rule = 'other')), null);
   assert.equal(change((d) => (d.gyms.home.dumbbells = [])), null);
+  assert.equal(change((d) => (d.foods[0].calories = '90')), null);
+  assert.equal(change((d) => (d.foods = {})), null);
+  assert.equal(change((d) => (d.targets.calories = 'lots')), null);
   assert.equal(change((d) => delete d.gyms.full), null);
 });

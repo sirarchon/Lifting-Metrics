@@ -1,13 +1,13 @@
 # Lifting
 
-A personal workout tracker for the iPhone home screen. It knows the day in a push, pull, legs, rest cycle, fills in every set, times your rest, and says when to add weight.
+A personal workout tracker for the iPhone home screen. It knows the day in a push, pull, legs, rest cycle, fills in every set, times your rest, and says when to add weight. It also counts calories and protein.
 
 Plain web files. No build step and nothing to install except Node, which runs the local server and the tests.
 
 | Command | What it does |
 | --- | --- |
 | `npm start` | Runs the app at http://localhost:5173 |
-| `npm test` | Tests the rules, wording, backup, fridge photo and offline list |
+| `npm test` | Tests the rules, wording, food sums and estimates, backup and offline list |
 | `npm run stamp` | Updates `sw.js`. **Run it before publishing any change**, or phones keep the old version. The tests fail if it was forgotten |
 
 ## Put it on the phone
@@ -17,7 +17,7 @@ Plain web files. No build step and nothing to install except Node, which runs th
 3. Open the address in Safari on the iPhone, then Share, Add to Home Screen.
 4. Always open it from the home screen. Safari and the home screen app keep separate data.
 
-Workouts live only on the phone, so export a backup from Setup now and then. Today shows a reminder after two weeks without one.
+Workouts and food live only on the phone, so export a backup from Setup now and then. Today shows a reminder after two weeks without one.
 
 ## How the rules read the design doc
 
@@ -35,6 +35,8 @@ The rules are in `js/rules.js` and starting values in `js/defaults.js`. Where th
 - **New versions** load by themselves when the app is opened with a connection. During a workout they wait until it ends.
 - **A workout left open** ends by itself the next day and keeps its sets. There is no way to finish early on purpose.
 
-## Fridge photo
+## Food
 
-Needs internet and a Claude API key, entered in Setup on the phone. The key is kept on that phone, is sent only to `api.anthropic.com`, and is left out of backups. Use a separate key with a low spending limit, so it is easy to replace if the phone is lost.
+The Food tab adds up calories and protein for each day, against the daily targets in Setup. Food can be added again with one tap or entered as numbers, with no key and no connection.
+
+Estimates from words or a photo need internet and a Claude API key, entered in Setup on the phone. They are guesses, so each one is shown to check before it is saved. The words or photo go to `api.anthropic.com`, and the app does not keep the photo. The key is kept on that phone, is sent only to `api.anthropic.com`, and is left out of backups. Use a separate key with a low spending limit, so it is easy to replace if the phone is lost.

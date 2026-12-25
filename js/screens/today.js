@@ -56,7 +56,7 @@ export function todayScreen(render) {
   const title = h('h1', { class: 'day' }, next.day ? DAY_NAMES[next.day] : 'Nothing yet');
   const gyms = Object.entries(state.gyms).map(([id, { name }]) => [id, name]);
 
-  const remind = !started && backupDue({ sets: state.sets, lastBackup: state.lastBackup, today: today() });
+  const remind = !started && backupDue({ logged: [...state.sets, ...state.foods], lastBackup: state.lastBackup, today: today() });
 
   let action = null;
   if (!next.day) action = h('button', { class: 'main', onclick: () => go('setup') }, 'Add exercises');

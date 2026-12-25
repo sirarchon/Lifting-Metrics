@@ -11,15 +11,15 @@ const EQUIPMENT = ['dumbbell', 'barbell', 'machine', 'body'];
 
 // The Claude API key is left out on purpose: backup files get emailed and synced.
 export function makeBackup(state, now) {
-  const { gym, gyms, exercises, sets, active, jumps, restSeconds } = state;
-  return JSON.stringify({ app: APP, version: 1, savedAt: now.toISOString(), gym, gyms, exercises, sets, active, jumps, restSeconds });
+  const { gym, gyms, exercises, sets, active, jumps, restSeconds, foods, targets } = state;
+  return JSON.stringify({ app: APP, version: 1, savedAt: now.toISOString(), gym, gyms, exercises, sets, active, jumps, restSeconds, foods, targets });
 }
 
 export const REMIND_AFTER = 14; // days
 
-// True when workouts have gone two weeks without a backup.
-export function backupDue({ sets, lastBackup, today }) {
-  const unsaved = sets.map((s) => s.date).filter((date) => !lastBackup || date >= lastBackup).sort();
+// True when anything logged has gone two weeks without a backup.
+export function backupDue({ logged, lastBackup, today }) {
+  const unsaved = logged.map((entry) => entry.date).filter((date) => !lastBackup || date >= lastBackup).sort();
   return unsaved.length > 0 && daysBetween(lastBackup ?? unsaved[0], today) >= REMIND_AFTER;
 }
 
@@ -45,6 +45,11 @@ const goodSet = (s) =>
   DAYS.includes(s.day) && s.gym in GYMS && isCount(s.set) && isCount(s.of) &&
   [s.weight, s.reps, s.seconds].every(maybe(isNumber));
 
+const goodFood = (f) =>
+  f && isText(f.id) && isNumber(f.at) && isDate(f.date) && isText(f.name) && isNumber(f.calories) && isNumber(f.protein);
+
+const goodTargets = (t) => typeof t === 'object' && [t.calories, t.protein].every(maybe(isNumber));
+
 const goodActive = (a) =>
   isText(a.id) && DAYS.includes(a.day) && isDate(a.date) && isNumber(a.startedAt);
 
@@ -57,11 +62,12 @@ export function readBackup(text) {
     return null;
   }
   if (!data || data.app !== APP || data.version !== 1) return null;
-  const { gym, gyms, exercises, sets, active = null, jumps = {}, restSeconds, savedAt } = data;
+  const { gym, gyms, exercises, sets, active = null, jumps = {}, restSeconds, foods, targets, savedAt } = data;
   const good =
     gym in GYMS && gyms && Object.keys(GYMS).every((id) => goodGym(gyms[id])) &&
     Array.isArray(exercises) && exercises.every(goodExercise) &&
     Array.isArray(sets) && sets.every(goodSet) &&
-    maybe(goodActive)(active) && typeof jumps === 'object' && maybe(isNumber)(restSeconds);
-  return good ? { gym, gyms, exercises, sets, active, jumps: jumps ?? {}, restSeconds, savedAt } : null;
+    maybe(goodActive)(active) && typeof jumps === 'object' && maybe(isNumber)(restSeconds) &&
+    maybe((list) => Array.isArray(list) && list.every(goodFood))(foods) && maybe(goodTargets)(targets);
+  return good ? { gym, gyms, exercises, sets, active, jumps: jumps ?? {}, restSeconds, foods, targets, savedAt } : null;
 }

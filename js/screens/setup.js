@@ -1,10 +1,12 @@
 import { h, go } from '../dom.js';
-import { clock, DAY_NAMES, EQUIPMENT_NAMES, UNITS, dateText } from '../words.js';
+import { amountText, clock, DAY_NAMES, EQUIPMENT_NAMES, UNITS, dateText } from '../words.js';
 import { measure } from '../rules.js';
 import { newExercise } from '../defaults.js';
+import { form, field, textField, numberField } from '../form.js';
+import { toAmount } from '../food.js';
 import { readBackup } from '../backup.js';
 import { backUp } from '../export.js';
-import { state, save, restore, exerciseById, moveInDay, setRest, today } from '../store.js';
+import { state, save, restore, exerciseById, moveInDay, setRest, setTargets, today } from '../store.js';
 
 const DAYS = ['push', 'pull', 'legs', 'any'];
 
@@ -13,6 +15,7 @@ export function setupScreen(render, page, id) {
   if (page === 'exercises') return exercisesScreen();
   if (page === 'order') return orderScreen(render);
   if (page === 'weights') return weightsForm(id);
+  if (page === 'targets') return targetsForm();
   if (page === 'key') return keyForm();
   return overview(render);
 }
@@ -39,7 +42,7 @@ function overview(render) {
 
   const backup = waiting
     ? h('div', { class: 'ask' },
-        h('p', null, `Replace everything here with ${waiting.sets.length} sets${waiting.savedAt ? ` from ${dateText(waiting.savedAt.slice(0, 10), today())}` : ''}?`),
+        h('p', null, `Replace everything here with ${waiting.sets.length} sets${waiting.foods?.length ? ` and ${waiting.foods.length} foods` : ''}${waiting.savedAt ? ` from ${dateText(waiting.savedAt.slice(0, 10), today())}` : ''}?`),
         h('button', {
           class: 'text', onclick: async () => {
             const data = waiting;
@@ -66,7 +69,7 @@ function overview(render) {
         h('li', null, counter('Rest timer', () => state.restSeconds, setRest, () => 0, () => 600, 15, (v) => (v ? clock(v) : 'Off')))),
       h('ul', { class: 'list apart' }, waiting ? h('li', null, backup) : backup),
       h('ul', { class: 'list apart' },
-        row('Fridge snacks', '', () => go('fridge')),
+        row('Daily targets', state.targets.calories ? `${amountText(state.targets.calories)} cal` : state.targets.protein ? `${state.targets.protein} g` : 'Not set', () => go('setup/targets')),
         row('Claude API key', state.apiKey ? 'Saved' : 'Not set', () => go('setup/key'))),
       file));
 }
@@ -114,18 +117,6 @@ function orderScreen(render) {
 
 // ---------- form pieces ----------
 
-const form = (title, fields, onsave, ready = () => true, [back, backName] = ['setup', 'Setup']) => {
-  const main = h('button', { class: 'main', onclick: () => { if (ready()) { onsave(); go(back); } } }, 'Save');
-  const check = () => (main.disabled = !ready());
-  check();
-  return h('main', { class: 'screen form', oninput: check, onclick: check },
-    h('div', { class: 'top' }, h('button', { class: 'back', onclick: () => go(back) }, backName)),
-    h('h1', null, title),
-    h('div', { class: 'scroll' }, fields),
-    main);
-};
-const field = (label, control) => h('div', { class: 'field' }, h('span', { class: 'label' }, label), control);
-
 function choice(label, options, isOn, pick) {
   const buttons = options.map(([value, name]) =>
     h('button', { onclick: () => { pick(value); mark(); } }, name));
@@ -154,11 +145,6 @@ const toNumber = (text) => {
   const n = Number(text.trim().replace(',', '.'));
   return text.trim() && Number.isFinite(n) && n > 0 ? n : null;
 };
-const numberField = (label, unit, value, oninput) =>
-  h('label', { class: 'field across' }, h('span', { class: 'label' }, label),
-    h('span', { class: 'amount' },
-      h('input', { type: 'text', inputmode: 'decimal', value: value ?? '', placeholder: 'None', autocomplete: 'off', oninput: (e) => oninput(e.target.value) }),
-      h('span', { class: 'unit' }, unit)));
 
 // ---------- one exercise ----------
 
@@ -169,8 +155,7 @@ function exerciseForm(id) {
   let more = false;
   const fields = h('div');
 
-  const name = () => h('label', { class: 'field' }, h('span', { class: 'label' }, 'Name'),
-    h('input', { class: 'line', type: 'text', value: e.name, autocomplete: 'off', oninput: (ev) => (e.name = ev.target.value) }));
+  const name = () => textField('Name', e.name, (text) => (e.name = text));
   const equipment = () => e.rule !== 'timed' && choice('Equipment', Object.entries(EQUIPMENT_NAMES), (v) => e.equipment === v, (v) => {
     if ((v === 'body') !== (e.equipment === 'body')) goalText = '';
     e.equipment = v;
@@ -280,7 +265,20 @@ function weightsForm(id) {
     (String(text.barbellMax).trim() === '' || toNumber(String(text.barbellMax)))));
 }
 
-// ---------- the key for the fridge photo ----------
+// ---------- daily calories and protein ----------
+
+function targetsForm() {
+  const text = { calories: state.targets.calories ?? '', protein: state.targets.protein ?? '' };
+  const number = (key, label, unit) => numberField(label, unit, text[key], (value) => (text[key] = value));
+  const blank = (key) => String(text[key]).trim() === '';
+  const read = (key) => (blank(key) ? null : toAmount(text[key]));
+
+  return form('Daily targets', [number('calories', 'Calories', 'cal'), number('protein', 'Protein', 'g')],
+    () => setTargets({ calories: read('calories'), protein: read('protein') }),
+    () => ['calories', 'protein'].every((key) => blank(key) || read(key) > 0));
+}
+
+// ---------- the key for food estimates ----------
 
 function keyForm() {
   let key = '';

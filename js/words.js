@@ -17,6 +17,7 @@ export function setsText(sets) {
   return sets.map((s, i) => (s.weight === sets[i - 1]?.weight ? s.reps : `${s.weight} × ${s.reps}`)).join(', ');
 }
 
+export const amountText = (n) => n.toLocaleString('en-US');
 export const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
 const written = (date, options) => new Date(dayNumber(date) * 86400000).toLocaleDateString('en-US', { timeZone: 'UTC', ...options });
