@@ -173,11 +173,15 @@ nav a[aria-current] { color: var(--ink); text-decoration: underline var(--accent
 .head .pick { align-self: auto; min-height: 0; }
 .head .pick::after { width: 14px; height: 14px; border-width: 0 4px 4px 0; margin: -10px 4px 0 14px; }
 .head .count { font-size: 26px; color: var(--quiet); }
+.head .under { flex: 0 0 100%; }
 .head .bar { flex: 0 0 100%; margin-top: 8px; }
 .today .row { min-height: 52px; }
 .today .apart { margin-top: 4px; border-top: 2px solid var(--press); padding-top: 4px; }
 .today .scroll > .apart:first-child { margin-top: 0; border-top: 0; }
-.today .tiles { padding: 10px 0 16px; }
+.tomorrow { padding: 12px 0 6px; }
+.tomorrow h2 { margin: 0; }
+.tomorrow p { font-size: 44px; line-height: 1.05; letter-spacing: -0.02em; }
+.more { flex: none; padding: 6px var(--side) 10px; }
 .fold { color: var(--quiet); }
 .fold::after {
   content: ""; flex: none; width: 10px; height: 10px; margin: -5px 2px 0 0;
@@ -194,9 +198,10 @@ nav a[aria-current] { color: var(--ink); text-decoration: underline var(--accent
   .today .row { min-height: 46px; }
   .today .scroll { padding-bottom: 8px; }
   .eat { min-height: 48px; }
+  .tomorrow { padding: 6px 0 2px; }
+  .tomorrow p { font-size: 36px; }
+  .more { padding-top: 0; padding-bottom: 2px; }
 }
-.main.soft { background: var(--press); color: var(--ink); }
-.main.soft:active { background: var(--ink); color: var(--back); }
 
 /* Finished */
 .tiles { display: flex; gap: 40px; }

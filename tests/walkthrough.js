@@ -80,8 +80,13 @@ export async function run() {
   await tap('Finish');
   check('Finish sums up the workout', text('h1') === 'Push' && text('.top span') === 'Finished' && text('.tiles').startsWith('18sets6lifts'), text('.tiles'));
   await tap('Done');
-  check('then the day is done and Pull is tomorrow', text('h1') === 'Push done' && text('.tomorrow') === 'TomorrowPull' && text('.main') === 'Start Pull now');
-  await tap('Start Pull now');
+  check('then the day is done and Pull is tomorrow', text('h1') === 'Push done' && text('.tomorrow') === 'TomorrowPull' && !document.querySelector('.main'));
+  check("tomorrow's lifts are only to look at", document.querySelectorAll('div.row').length === 4 && !buttons().some((b) => b.textContent.startsWith('Bicep curls')));
+  await tap('Start another workout');
+  await choose('Workout', 'push');
+  check('another workout can be any day', text('h1') === 'Push' && text('.main') === 'Start');
+  await choose('Workout', 'pull');
+  await tap('Start');
   check('Pull can still start early', state.active?.day === 'pull' && text('.main') === 'Done');
   await tap('Today');
   check('and backing out changes nothing', text('h1') === 'Push done' && !state.active);
@@ -145,7 +150,8 @@ export async function run() {
   check('the cycle carries on from the picked day', text('.tomorrow') === 'TomorrowPull' && state.picked === null);
 
   await goTo('today');
-  await tap('Start Pull now');
+  await tap('Start another workout');
+  await tap('Start');
   await tap('Done');
   const loggedSet = JSON.stringify(state.sets.at(-1));
   await tapNth('.set', 0);
@@ -165,6 +171,7 @@ export async function run() {
   check('an old backup brings a reminder', (await nagged(days(20))) && !(await nagged(days(3))));
 
   await goTo('today');
+  await tap('Start another workout');
   await press(document.querySelector('.main'));
   await tap('Add note');
   const note = document.querySelector('.recall input');

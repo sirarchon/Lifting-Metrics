@@ -33,7 +33,7 @@ The rules are in `js/rules.js` and starting values in `js/defaults.js`. Where th
 - **Rest** counts down after each set, 1:30 unless changed in Setup. It has no sound, and the screen stays on while an exercise is open.
 - **History** has a calendar of the days you lifted. Tap a day, then a set, to fix or remove it, or remove the whole workout. Later plans use what is left.
 - **New versions** load by themselves when the app is opened with a connection. During a workout they wait until it ends.
-- **After a workout** Today shows that it is done and what comes tomorrow. The next workout can still be started early.
+- **After a workout** Today shows that it is done and tomorrow's lifts. Another workout, on any day, can still be started.
 - **A workout left open** ends by itself the next day and keeps its sets. There is no way to finish early on purpose.
 
 ## Food

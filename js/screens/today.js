@@ -4,7 +4,6 @@ import { workoutSummary } from '../rules.js';
 import { totalOf } from '../food.js';
 import { backupDue } from '../backup.js';
 import { backUp } from '../export.js';
-import { goingUp, tile } from './finished.js';
 import {
   state, today, upNext, exercisesFor, loggedFor, planFor, isDone, setsIn, startWorkout, finishWorkout,
   setUsual, doneToday, nextTomorrow, dropUntouchedWorkout, dayChoices, pickDay, switchGym,
@@ -12,7 +11,8 @@ import {
 
 let unfolded = false; // whether the finished lifts are showing
 
-export function todayScreen(render) {
+// `page` is 'another' when starting a second workout on the same day.
+export function todayScreen(render, page) {
   dropUntouchedWorkout();
   const { active } = state;
   if (!active) unfolded = false;
@@ -38,14 +38,14 @@ export function todayScreen(render) {
     go(`finished/${id}`);
   };
 
-  const row = (exercise) => {
+  const row = (exercise, tappable = true) => {
     const logged = loggedFor(exercise);
     const plan = planFor(exercise);
     const done = isDone(exercise);
     const first = plan.sets[0];
     const known = first.seconds != null || first.weight != null || plan.kind === 'reps';
     const status = done ? h('i', { class: 'check', role: 'img', 'aria-label': 'Done' }) : logged.length ? `${logged.length} of ${exercise.sets}` : known ? setText(first) : '';
-    return h('li', null, h('button', { class: `row${done ? ' done' : ''}`, onclick: () => open(exercise) },
+    return h('li', null, h(tappable ? 'button' : 'div', { class: `row${done ? ' done' : ''}`, onclick: tappable && (() => open(exercise)) },
       h('span', { class: 'name' }, exercise.name),
       h('span', { class: 'value' },
         plan.up && !logged.length && h('i', { class: 'up', role: 'img', 'aria-label': 'Goes up' }), status)));
@@ -66,25 +66,26 @@ export function todayScreen(render) {
     h('button', { class: 'eat', onclick: () => go('food') },
       h('span', null, `${amountText(eaten.calories)} ${targets.calories ? `of ${amountText(targets.calories)} ` : ''}cal`),
       h('small', null, `${amountText(eaten.protein)} g protein`));
-  const top = h('div', { class: 'top' }, h('span', null, 'Today'),
+  const top = h('div', { class: 'top' },
+    finished && page ? h('button', { class: 'back', onclick: () => go('today') }, 'Today') : h('span', null, 'Today'),
     pick('Gym', Object.entries(state.gyms).map(([id, { name }]) => [id, name]), state.gym, (gym) => { switchGym(gym); render(); },
       h('span', null, state.gyms[state.gym].name)));
-  const daily = everyDay.length > 0 && h('ul', { class: 'list apart' }, everyDay.map(row));
+  const daily = everyDay.length > 0 && h('ul', { class: 'list apart' }, everyDay.map((e) => row(e)));
 
-  if (finished) {
+  if (finished && !page) {
     const summary = workoutSummary({ sets: state.sets, exercises: state.exercises, session: finished });
-    const up = goingUp(summary.lifts, finished).length;
     const tomorrow = nextTomorrow();
     return h('main', { class: 'screen today' }, top,
-      h('div', { class: 'head' }, h('h1', { class: 'day' }, `${DAY_NAMES[summary.day]} done`), bar(1)),
+      h('div', { class: 'head' }, h('h1', { class: 'day' }, `${DAY_NAMES[summary.day]} done`),
+        h('span', { class: 'count under' }, `${summary.sets} ${summary.sets === 1 ? 'set' : 'sets'}`), bar(1)),
       h('div', { class: 'scroll' },
         backup,
-        h('div', { class: 'tiles' }, tile(summary.sets, 'set', 'sets'), tile(summary.lifts.length, 'lift', 'lifts'), up > 0 && tile(up, 'going up')),
-        tomorrow && h('ul', { class: 'list' }, h('li', { class: 'row tomorrow' },
-          h('span', { class: 'name' }, 'Tomorrow'), h('span', { class: 'value' }, DAY_NAMES[tomorrow]))),
+        tomorrow && [
+          h('div', { class: 'tomorrow' }, h('h2', null, 'Tomorrow'), h('p', null, DAY_NAMES[tomorrow])),
+          h('ul', { class: 'list' }, exercisesFor(tomorrow).map((e) => row(e, false)))],
         daily),
       food,
-      next.start && h('button', { class: 'main soft', onclick: begin }, `Start ${DAY_NAMES[next.start]} now`));
+      next.start && h('div', { class: 'more' }, h('button', { class: 'text', onclick: () => go('today/another') }, 'Start another workout')));
   }
 
   const light = exercises.some((e) => planFor(e, { usual: false }).light);
@@ -114,12 +115,12 @@ export function todayScreen(render) {
         h('span', null, usual ? 'Usual weights' : 'Lighter start'),
         h('button', { class: 'text', onclick: () => { setUsual(next.day, !usual); render(); } },
           usual ? 'Go lighter' : 'Use usual weights')),
-      left.length > 0 && h('ul', { class: 'list' }, left.map(row)),
+      left.length > 0 && h('ul', { class: 'list' }, left.map((e) => row(e))),
       daily,
       done.length > 0 && h('div', { class: 'apart' },
         h('button', { class: 'row fold', 'aria-expanded': String(unfolded), onclick: () => { unfolded = !unfolded; render(); } },
           h('span', { class: 'name' }, `${done.length} ${done.length === 1 ? 'lift' : 'lifts'} done`)),
-        unfolded && h('ul', { class: 'list' }, done.map(row)))),
+        unfolded && h('ul', { class: 'list' }, done.map((e) => row(e))))),
     food,
     action);
 }
