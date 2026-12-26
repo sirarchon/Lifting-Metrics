@@ -7,6 +7,7 @@ import {
 } from '../store.js';
 import { controls, isReady } from '../controls.js';
 import { restTimer } from '../rest.js';
+import { howTo } from '../howto.js';
 
 let editing = null; // id of a finished set being fixed
 let removed = null; // the last set removed, until the next one is logged
@@ -107,12 +108,13 @@ function setCells(exercise, logged, now, fix) {
     Array.from({ length: count }, (_, i) => cell(i + 1)));
 }
 
-// What was done last time, and a note such as "Seat at 4". Tap the note to change it.
+// What was done last time, how to do the lift, and a note such as "Seat at 4". Tap the note to change it.
 function recall(exercise, last) {
   const place = h('div', { class: 'recall' });
   const show = () => {
     const button = h('button', { class: exercise.note ? 'note' : 'note add', 'aria-label': exercise.note ? `Note: ${exercise.note}. Change` : null, onclick: edit }, exercise.note || 'Add note');
-    place.replaceChildren(h('p', { class: 'last' }, last && `Last ${setsText(last.sets)}`), button);
+    const how = howTo(exercise.name) && h('button', { class: 'text', onclick: () => go(`how/${exercise.id}`) }, 'How to');
+    place.replaceChildren(h('p', { class: 'last' }, last && `Last ${setsText(last.sets)}`), h('div', { class: 'links' }, how, button));
   };
   const edit = () => {
     const input = h('input', {

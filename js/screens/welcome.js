@@ -14,10 +14,11 @@ let staying = false; // chose to carry on in Safari
 let gym = null;
 let wrong = false; // the file picked was not a backup
 
-// `at` and `day` come from the address while a plan is being made: #plan/home/push
-export function welcomeScreen(render, at, day) {
+// These come from the address while a plan is being made: #plan/home/push, or
+// #plan/home/push/dips to look at one lift.
+export function welcomeScreen(render, at, day, id) {
   if (inSafari() && !staying) return installScreen(render);
-  if (at in state.gyms && day in LIFTS) return planScreen(render, at, day);
+  if (at in state.gyms && day in LIFTS) return planScreen(render, at, day, id);
   const file = backupFile(async (data) => {
     wrong = !data;
     if (data) await restore(data);

@@ -7,7 +7,7 @@ Plain web files. No build step and nothing to install except Node, which runs th
 | Command | What it does |
 | --- | --- |
 | `npm start` | Runs the app at http://localhost:5173 |
-| `npm test` | Tests the rules, wording, food sums, backup and offline list |
+| `npm test` | Tests the rules, wording, food sums, drawings, backup and offline list |
 | `npm run stamp` | Updates `sw.js`. **Run it before publishing any change**, or phones keep the old version. The tests fail if it was forgotten |
 
 ## Put it on the phone
@@ -24,6 +24,12 @@ Workouts and food live only on the phone, so export a backup from Settings now a
 The first screen offers the ready-made plan, making your own, or a backup to import. It shows until one is picked.
 
 Making your own goes through push, pull and legs, with 61 lifts to tick, grouped by muscle. Machines are left out when lifting at home. A day with nothing ticked is left out of the cycle. The lifts are in `LIFTS` in `js/defaults.js`, and the ready-made plan is picked from the same list, plus dead hangs every day.
+
+## Pictures of the lifts
+
+Each lift has a drawing that moves, the muscles it works and three tips. Tap a picture while making a plan, or How to while lifting. A lift you add yourself has none, unless it has the same name as one of these. The drawings are made by code, so they are small, work with no connection and follow light and dark. With Reduce Motion on, they stay still.
+
+The parts of the body are in `js/figure.js`, the lifts in `js/drawings.js`, and the tips in `js/howto.js`. A new lift in `LIFTS` needs a drawing and tips under the same id. The tests fail if one is missing.
 
 ## How the rules read the design doc
 

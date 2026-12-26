@@ -103,7 +103,11 @@ nav a[aria-current] { color: var(--ink); text-decoration: underline var(--accent
 .plan h1 { padding-bottom: 8px; }
 .plan .hint { padding-top: 4px; }
 .plan h2 { margin-top: 28px; }
-.plan .row { min-height: 66px; padding: 8px 0; }
+.plan li { display: grid; grid-template-columns: 84px 1fr; align-items: center; gap: 14px; min-height: 92px; }
+.plan .row { min-width: 0; min-height: 84px; gap: 12px; }
+.picture .figure { width: 84px; height: 84px; }
+.picture:active { opacity: 0.5; }
+.main.added { background: var(--press); color: var(--ink); }
 .plan small { display: block; font-size: 18px; color: var(--quiet); }
 .box { flex: none; width: 34px; height: 34px; display: grid; place-items: center; box-shadow: inset 0 0 0 3px var(--faint); }
 [aria-pressed="true"] > .box { background: var(--accent); box-shadow: none; }
@@ -113,6 +117,27 @@ nav a[aria-current] { color: var(--ink); text-decoration: underline var(--accent
 
 .notice { background: var(--ink); color: var(--back); padding: 14px var(--side); }
 .broken { padding: 80px var(--side); font-size: 28px; }
+
+/* How to do a lift */
+.stage { width: 100%; height: min(38dvh, 320px); margin: 8px 0 14px; }
+.works { color: var(--quiet); }
+.tips { padding-top: 8px; }
+.tips li { padding: 8px 0; font-size: 22px; line-height: 1.25; }
+.how h1 { padding-bottom: 8px; }
+
+/* Drawings of the lifts */
+.figure { display: block; stroke-linecap: round; stroke-linejoin: round; }
+.fig-body { fill: var(--ink); }
+.fig-work { fill: var(--accent); }
+.fig-far { fill: var(--faint); }
+.fig-frame { fill: var(--press); }
+.fig-gear, .fig-pad { fill: var(--quiet); }
+.fig-gap { fill: var(--back); stroke: var(--back); stroke-width: 5; }
+.fig-plate { fill: var(--press); stroke: var(--quiet); stroke-width: 5; }
+.fig-ring { fill: none; stroke: var(--faint); stroke-width: 3; }
+.fig-cable { fill: none; stroke: var(--quiet); stroke-width: 2.5; }
+.fig-bar { fill: none; stroke: var(--quiet); stroke-width: 6; }
+.fig-floor { stroke: var(--faint); stroke-width: 3; }
 
 /* Lists */
 .row {
@@ -136,6 +161,8 @@ nav a[aria-current] { color: var(--ink); text-decoration: underline var(--accent
 .work { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
 .work > * { flex: none; }
 .recall { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 16px; padding: 2px var(--side) 0; color: var(--quiet); }
+.links { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.links .text { min-height: 40px; }
 .note { min-height: 40px; text-align: left; overflow-wrap: anywhere; }
 .note.add { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
 .recall .line { min-height: 40px; font-size: 20px; color: var(--ink); }

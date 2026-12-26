@@ -133,6 +133,11 @@ export async function run() {
   check('no rest before the first set', !document.querySelector('.rest'));
   await tap('Done');
   check('a set starts the rest', /^1:(30|29)$/.test(text('.rest b')), text('.rest b'));
+  const [lifting, setsSoFar] = [text('h1'), state.sets.length];
+  await tap('How to');
+  check('How to shows the lift', text('h1') === lifting && Boolean(document.querySelector('.stage')) && document.querySelectorAll('.tips li').length === 3 && !document.querySelector('nav'));
+  await tap('Back');
+  check('and goes back to the same set', text('h1') === lifting && state.sets.length === setsSoFar && /^1:2\d$/.test(text('.rest b')) && text('.top span') === 'Set 2 of 3', text('.rest b'));
   await goTo('today');
   check('a started workout can only be continued', text('.main') === 'Continue' && !document.body.textContent.includes('Finish'));
   check('the day is fixed once a set is logged', !document.querySelector('select[aria-label="Workout"]'));
@@ -373,6 +378,18 @@ export async function runFirst() {
   await pickLift('Bench press');
   await pickLift('Dips');
   await pickLift('Dips');
+  check('every lift has a picture', document.querySelectorAll('.picture .fig-work').length >= boxes());
+  document.querySelector('.scroll').scrollTop = 900;
+  await press(document.querySelector('[aria-label="See Skull crushers"]'));
+  const pose = () => document.querySelector('.stage').innerHTML;
+  const posed = pose();
+  await wait(500);
+  check('a picture opens big and moves, with tips', text('h1') === 'Skull crushers' && pose() !== posed && text('.works') === 'Works triceps' && document.querySelectorAll('.tips li').length === 3);
+  await tap('Add to Push');
+  const added = text('.main');
+  await tap('Push');
+  check('it can be ticked there, and the list is where it was', added === 'Added' && isPicked('Skull crushers') === 'true' && document.querySelector('.scroll').scrollTop === 900, `${document.querySelector('.scroll').scrollTop}`);
+  await pickLift('Skull crushers');
   await tap('Next: Pull');
   await tap('Push');
   check('picks are kept when going back', isPicked('Bench press') === 'true' && isPicked('Dips') === 'false');
@@ -414,6 +431,7 @@ export async function runFirst() {
   check('and is the first workout', text('h1.day') === 'Legs' && text('.today .row .name') === 'Squats');
 
   await tap('Start');
+  check('a lift of your own has no How to', !buttons().some((b) => b.textContent === 'How to'));
   check('the first lift says what to enter', text('.first') === 'Pick a weight you can lift 6 times' && document.querySelector('.main').disabled);
   await tapNth('.step.plus', 0);
   check('and Done works once there is a weight', !document.querySelector('.main').disabled && Boolean(text('.first')));

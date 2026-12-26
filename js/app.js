@@ -7,13 +7,14 @@ import { keepAwake } from './rest.js';
 import { foodScreen } from './screens/food.js';
 import { historyScreen } from './screens/history.js';
 import { finishedScreen } from './screens/finished.js';
+import { howScreen } from './screens/how.js';
 import { setupScreen } from './screens/setup.js';
 import { welcomeScreen, moveScreen } from './screens/welcome.js';
 import { startUpdates, restartIfReady } from './update.js';
 
-const SCREENS = { today: todayScreen, exercise: exerciseScreen, progress: progressScreen, history: historyScreen, finished: finishedScreen, food: foodScreen, setup: setupScreen, move: moveScreen };
+const SCREENS = { today: todayScreen, exercise: exerciseScreen, how: howScreen, progress: progressScreen, history: historyScreen, finished: finishedScreen, food: foodScreen, setup: setupScreen, move: moveScreen };
 const TABS = [['today', 'Today'], ['food', 'Food'], ['progress', 'Progress'], ['history', 'History'], ['setup', 'Settings']];
-const FULL = ['exercise', 'finished', 'move']; // screens without tabs
+const FULL = ['exercise', 'how', 'finished', 'move']; // screens without tabs
 const app = document.getElementById('app');
 const notice = h('div', { class: 'notice', role: 'alert', hidden: true });
 let shownDate = today();
@@ -30,7 +31,7 @@ function render({ moved = false } = {}) {
   app.replaceChildren(...[notice, el, !isNew() && !FULL.includes(name) && h('nav', null, TABS.map(([id, label]) =>
     h('a', { href: `#${id}`, 'aria-current': (SCREENS[name] ? name : 'today') === id ? 'page' : null }, label)))].filter(Boolean));
   if (same) app.querySelector('.scroll')?.scrollTo(0, scrolled);
-  keepAwake(name === 'exercise');
+  keepAwake(name === 'exercise' || name === 'how');
   shownHash = location.hash;
   shownDate = today();
   restartIfReady();
