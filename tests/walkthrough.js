@@ -366,9 +366,13 @@ export async function runFirst() {
   name.dispatchEvent(new Event('input', { bubbles: true }));
   await tap('Barbell');
   await tap('Legs');
+  check('a new lift asks for three things', document.querySelectorAll('.label').length === 3 && text('.form .hint') === '3 sets of 6 to 10 reps');
+  await tap('More options');
+  check('the rest is under More options, and nothing typed is lost', document.querySelector('.line').value === 'Squats' && buttons().filter((b) => b.className === 'on').map((b) => b.textContent).join() === 'Barbell,Legs,Every set hits 10,Home,Full gym,Reps');
+  await press(document.querySelector('[aria-label="More: Sets"]'));
   await tap('Save');
   await load();
-  check('a lift is added for both gyms, and kept', text('.list .name') === 'Squats' && state.exercises.length === 1 && state.exercises[0].gyms.length === 2);
+  check('a lift is added for both gyms, and kept', text('.list .name') === 'Squats' && state.exercises.length === 1 && state.exercises[0].gyms.length === 2 && state.exercises[0].sets === 4 && state.exercises[0].equipment === 'barbell');
   await tap('Start lifting');
   check('and is the first workout', text('h1.day') === 'Legs' && text('.today .row .name') === 'Squats');
 

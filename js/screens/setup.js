@@ -183,17 +183,22 @@ function exerciseForm(id) {
     },
   }, 'Remove exercise');
 
-  // A new exercise asks for its name and equipment first. Later they rarely change.
+  // A new exercise asks only for its name, equipment and day. Later the name and
+  // equipment rarely change, so the sets and reps come first.
   const show = () => {
     const reps = e.rule !== 'timed';
     showRise();
     fields.replaceChildren(...[
       !existing && [name(), equipment()],
       choice('Day', DAYS.map((d) => [d, DAY_NAMES[d]]), (v) => e.day === v, (v) => (e.day = v)),
-      counter('Sets', () => e.sets, (v) => (e.sets = v), () => 1, () => 10),
-      reps && counter('Lowest reps', () => e.low, (v) => (e.low = v), () => 1, () => e.high),
-      reps && counter('Highest reps', () => e.high, (v) => { e.high = v; showRise(); }, () => e.low, () => 30),
-      rise,
+      existing || more
+        ? [
+            counter('Sets', () => e.sets, (v) => (e.sets = v), () => 1, () => 10),
+            reps && counter('Lowest reps', () => e.low, (v) => (e.low = v), () => 1, () => e.high),
+            reps && counter('Highest reps', () => e.high, (v) => { e.high = v; showRise(); }, () => e.low, () => 30),
+            rise,
+          ]
+        : h('p', { class: 'hint' }, `${e.sets} sets of ${e.low} to ${e.high} reps`),
       more
         ? [existing && [name(), equipment()], gym(), counted(), numberField('Goal', UNITS[measure(e)], goalText, (text) => (goalText = text)), remove]
         : h('button', { class: 'text end', onclick: () => { more = true; show(); } }, 'More options'),
