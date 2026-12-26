@@ -1,5 +1,5 @@
 import { h, go, pick } from '../dom.js';
-import { DAY_NAMES, setText, dateText, amountText } from '../words.js';
+import { DAY_NAMES, setText, dateText, weekdayText, amountText } from '../words.js';
 import { workoutSummary } from '../rules.js';
 import { totalOf } from '../food.js';
 import { backupDue } from '../backup.js';
@@ -67,7 +67,7 @@ export function todayScreen(render, page) {
       h('span', null, `${amountText(eaten.calories)} ${targets.calories ? `of ${amountText(targets.calories)} ` : ''}cal`),
       h('small', null, `${amountText(eaten.protein)} g protein`));
   const top = h('div', { class: 'top' },
-    finished && page ? h('button', { class: 'back', onclick: () => go('today') }, 'Today') : h('span', null, 'Today'),
+    finished && page ? h('button', { class: 'back', onclick: () => go('today') }, 'Today') : h('span', null, weekdayText(today())),
     pick('Gym', Object.entries(state.gyms).map(([id, { name }]) => [id, name]), state.gym, (gym) => { switchGym(gym); render(); },
       h('span', null, state.gyms[state.gym].name)));
   const daily = everyDay.length > 0 && h('ul', { class: 'list apart' }, everyDay.map((e) => row(e)));

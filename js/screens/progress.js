@@ -1,6 +1,6 @@
 import { h, s, pick } from '../dom.js';
-import { UNITS, dateText } from '../words.js';
-import { measure, progressPoints, goalEstimate, dayNumber } from '../rules.js';
+import { UNITS, setText, dateText } from '../words.js';
+import { measure, progressPoints, gainOf, goalEstimate, dayNumber } from '../rules.js';
 import { state, today, exerciseById } from '../store.js';
 
 let chosen = null;
@@ -15,14 +15,9 @@ export function progressScreen(render) {
   const unit = UNITS[kind];
   const points = progressPoints(state.sets, lift);
   const last = points.at(-1);
-  const number = h('span', { class: 'big' });
-  const beside = h('span', { class: 'unit' });
-  const when = h('span');
-  const read = ({ best, date }) => {
-    number.textContent = best[kind];
-    beside.textContent = kind === 'weight' ? `lb × ${best.reps}` : unit;
-    when.textContent = dateText(date, today());
-  };
+  const shown = h('span', { class: 'shown' }, 'Nothing logged');
+  const read = ({ best, date }) => shown.replaceChildren(
+    h('b', null, kind === 'weight' ? `${best.weight} lb × ${best.reps}` : setText(best)), ` ${dateText(date, today())}`);
   if (last) read(last);
 
   const estimate = goalEstimate({ sets: state.sets, exercise: lift, today: today() });
@@ -31,19 +26,31 @@ export function progressScreen(render) {
     : estimate?.ready ? 'Ready to try it'
     : estimate ? `Around ${dateText(estimate.date, today())}` : 'No date yet';
 
+  const gain = gainOf(points, lift);
+  // Full only once the goal is reached, so a single rep at that weight still leaves a gap.
+  const share = estimate?.reached ? 1 : last ? Math.min(0.97, last.best[kind] / lift.goal) : 0;
+
   const title = h('h1', null, lift.name);
+  const turn = (by, name) => h('button', {
+    class: `arrow ${by < 0 ? 'before' : 'after'}`, 'aria-label': name,
+    onclick: () => { chosen = lifts.at((lifts.indexOf(lift) + by) % lifts.length).id; render(); },
+  });
 
   return h('main', { class: 'screen progress' },
-    h('div', { class: 'top' }, h('span', null, 'Progress'), when),
+    h('div', { class: 'top' }, shown,
+      lifts.length > 1 && h('span', { class: 'arrows' }, turn(-1, 'Lift before'), turn(1, 'Lift after'))),
     lifts.length > 1
       ? pick('Lift', lifts.map((e) => [e.id, e.name]), lift.id, (id) => { chosen = id; render(); }, title)
       : title,
-    last
-      ? h('p', { class: 'now' }, number, beside)
-      : h('p', { class: 'now none' }, 'Nothing logged'),
+    (lift.goal || gain) && h('div', { class: 'far' },
+      lift.goal && h('div', { class: 'bar' }, h('i', { style: `transform: scaleX(${share})` })),
+      h('p', null,
+        gain && h('span', { class: 'gain' }, h('i', { class: 'up', role: 'img', 'aria-label': 'Up' }),
+          h('b', null, `${gain.by} ${gain.by === 1 && gain.kind === 'reps' ? 'rep' : UNITS[gain.kind]}`), ` since ${dateText(gain.since, today())}`),
+        lift.goal && h('span', { class: 'aim' }, `Goal ${lift.goal} ${unit}`))),
     last && kind === 'weight' && h('p', { class: 'scale' }, `Chart: estimated best for ${lift.low} ${lift.low === 1 ? 'rep' : 'reps'}`),
     h('div', { class: 'plot' }, last && chart(points, lift.goal, unit, read)),
-    lift.goal && h('p', { class: 'goal' }, h('span', null, `Goal ${lift.goal} ${unit}`), h('span', null, goalDate)));
+    lift.goal && h('p', { class: 'goal' }, h('span', null, estimate?.date ? 'Goal date' : 'Goal'), h('span', null, goalDate)));
 }
 
 // Round steps, so the lines behind the chart sit on numbers people use.

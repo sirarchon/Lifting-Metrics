@@ -2,7 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   nextDay, metRule, planExercise, fillSet, stepWeight, lighterWeight, isBackFromBreak,
-  goalEstimate, progressPoints, moveExercise, workoutSummary, monthDays, stepMonth, nextSetNumber, fromDayNumber, dayNumber,
+  goalEstimate, gainOf, progressPoints, moveExercise, workoutSummary, monthDays, stepMonth, nextSetNumber, fromDayNumber, dayNumber,
 } from '../js/rules.js';
 
 const gear = {
@@ -278,6 +278,22 @@ describe('goals', () => {
     assert.equal(point([50, 6], [55, 6], [45, 9]).value, 55);
     assert.equal(point([55, 6], [50, 10]).best.weight, 50);
     assert.ok(point([50, 10]).value > point([50, 6]).value);
+  });
+});
+
+describe('how far a lift has come', () => {
+  const gain = (first, last, exercise = press) => gainOf(progressPoints(
+    [...done(exercise, '2026-12-01', [first]), ...done(exercise, '2026-12-08', [last])], exercise), exercise);
+
+  test('counts weight, then reps at the same weight', () => {
+    assert.deepEqual(gain([45, 8], [50, 6]), { by: 5, kind: 'weight', since: '2026-12-01' });
+    assert.deepEqual(gain([50, 6], [50, 9]), { by: 3, kind: 'reps', since: '2026-12-01' });
+  });
+
+  test('says nothing without a gain, or after one workout', () => {
+    assert.equal(gain([50, 8], [50, 8]), null);
+    assert.equal(gain([50, 8], [45, 12]), null);
+    assert.equal(gainOf(progressPoints(done(press, '2026-12-01', [[50, 8]]), press), press), null);
   });
 });
 

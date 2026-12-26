@@ -317,6 +317,17 @@ export function progressPoints(sets, exercise) {
   });
 }
 
+// How far a lift has come since the first time: in weight, or in reps when the weight is the same.
+export function gainOf(points, exercise) {
+  if (points.length < 2) return null;
+  const [first, last] = [points[0], points.at(-1)];
+  const kind = measure(exercise);
+  const more = (key) => Number((last.best[key] - first.best[key]).toFixed(2));
+  if (more(kind) > 0) return { by: more(kind), kind, since: first.date };
+  if (kind === 'weight' && more('weight') === 0 && more('reps') > 0) return { by: more('reps'), kind: 'reps', since: first.date };
+  return null;
+}
+
 // Returns { reached: date } | { ready: true } | { date } | null.
 // Reached means the goal weight was really lifted for the bottom of the rep range.
 // Ready means the last session was strong enough for it at some other weight.

@@ -221,6 +221,15 @@ export async function run() {
   await goTo('progress');
   await choose('Lift', 'shoulder-press');
   check('the title switches lifts', text('h1') === 'Shoulder press');
+  await choose('Lift', 'dead-hangs');
+  const [aimed, held] = [text('.aim'), text('.shown b')];
+  check('Progress shows the goal and how far it has come', aimed === 'Goal 90 sec' && held.endsWith(' sec') && / sec since /.test(text('.gain')), `${held}, ${text('.gain')}`);
+  await press(document.querySelector('[aria-label="Lift after"]'));
+  const [wrapped, hasBar] = [text('h1'), Boolean(document.querySelector('.bar'))];
+  await press(document.querySelector('[aria-label="Lift before"]'));
+  check('arrows flip through the lifts', wrapped === state.exercises.find((e) => !e.removed).name && text('h1') === 'Dead hangs', wrapped);
+  await choose('Lift', 'shoulder-press');
+  check('no goal means no bar', !document.querySelector('.bar') && hasBar === Boolean(state.exercises[0].goal));
   check('a flat history still draws', !document.querySelector('.plot').innerHTML.includes('NaN'));
   await goTo('setup');
   await tapRow('Full gym equipment');

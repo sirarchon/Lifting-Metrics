@@ -268,11 +268,16 @@ textarea.line { font-family: inherit; font-weight: inherit; line-height: 1.35; b
 .arrow:disabled { color: var(--press); cursor: default; }
 
 /* Progress */
-.now { display: flex; align-items: baseline; gap: 12px; padding: 8px var(--side) 0; }
-.now .big { font-size: 104px; line-height: 1; letter-spacing: -0.04em; }
-.now .unit { font-size: 26px; }
-.now.none { font-size: 26px; color: var(--quiet); }
-.scale { padding: 6px var(--side) 0; color: var(--quiet); font-size: 18px; }
+.progress .pick { min-height: 0; }
+.progress h1 { font-size: min(40px, 10.6vw); line-height: 1; letter-spacing: -0.025em; }
+.progress .arrows { color: var(--ink); }
+.shown b, .gain b { color: var(--ink); }
+.shown b { margin-right: 4px; }
+.far { padding: 14px var(--side) 0; color: var(--quiet); font-size: min(20px, 4.9vw); }
+.far p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; padding-top: 8px; }
+.gain .up { display: inline-block; margin-right: 8px; }
+.aim { margin-left: auto; }
+.scale { padding: 10px var(--side) 0; color: var(--quiet); font-size: 18px; }
 .plot { flex: 1; min-height: 0; display: flex; align-items: center; }
 .plot svg { width: 100%; max-height: 100%; touch-action: pan-y; }
 .plot svg:focus-visible { outline-offset: -4px; }
@@ -283,7 +288,7 @@ textarea.line { font-family: inherit; font-weight: inherit; line-height: 1.35; b
 .plot .hair { stroke: var(--quiet); stroke-width: 1; }
 .plot .trend { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
 .plot .dot { fill: var(--accent); stroke: var(--back); stroke-width: 2; }
-.goal { display: flex; justify-content: space-between; padding: 8px var(--side) 20px; font-size: 22px; }
+.goal { display: flex; justify-content: space-between; padding: 8px var(--side) 20px; font-size: min(22px, 5.4vw); }
 
 /* Food */
 .hint { color: var(--quiet); padding-top: 14px; }
