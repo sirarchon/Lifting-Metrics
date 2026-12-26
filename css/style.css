@@ -271,8 +271,7 @@ textarea.line { font-family: inherit; font-weight: inherit; line-height: 1.35; b
 .progress .pick { min-height: 0; }
 .progress h1 { font-size: min(40px, 10.6vw); line-height: 1; letter-spacing: -0.025em; }
 .progress .arrows { color: var(--ink); }
-.shown b, .gain b { color: var(--ink); }
-.shown b { margin-left: 5px; }
+.gain b { color: var(--ink); }
 .far { padding: 14px var(--side) 0; color: var(--quiet); font-size: min(20px, 4.9vw); }
 .far p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; padding-top: 8px; }
 .gain .up { display: inline-block; margin-right: 8px; }
@@ -284,6 +283,7 @@ textarea.line { font-family: inherit; font-weight: inherit; line-height: 1.35; b
 .plot svg.held { outline: none; }
 .plot text { fill: var(--quiet); font-size: 15px; }
 .plot .strong { fill: var(--ink); }
+.plot .label { font-size: 18px; white-space: pre; }
 .plot .grid { stroke: var(--press); stroke-width: 1; }
 .plot .target { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 2 6; }
 .plot .hair { stroke: var(--quiet); stroke-width: 1; }

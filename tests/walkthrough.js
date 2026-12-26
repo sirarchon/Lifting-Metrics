@@ -222,13 +222,13 @@ export async function run() {
   await choose('Lift', 'shoulder-press');
   check('the title switches lifts', text('h1') === 'Shoulder press');
   await choose('Lift', 'dead-hangs');
-  const [aimed, dated] = [text('.aim'), text('.shown').trim()];
+  const [aimed, dated] = [text('.aim'), text('.shown')];
   const drawing = document.querySelector('.plot svg');
   const touch = (type, x) => drawing.dispatchEvent(new PointerEvent(type, { clientX: x, bubbles: true }));
   touch('pointerdown', 0);
-  const held = text('.shown');
+  const held = text('.plot .label');
   touch('pointerleave', 0);
-  check('the corner has the date, and the set while the chart is held', /^[A-Z][a-z]{2} \d+(, \d+)?$/.test(dated) && / \d+ sec$/.test(held) && text('.shown').trim() === dated, `${dated}, ${held}`);
+  check('holding the chart shows that set on the line, and the corner stays put', /^[A-Z][a-z]{2} \d+(, \d+)?$/.test(dated) && /^\d+ sec +[A-Z]/.test(held) && text('.shown') === dated && text('.plot .label') === '', `${dated}, ${held}`);
   check('Progress shows the goal and how far it has come', aimed === 'Goal 90 sec' && / sec since /.test(text('.gain')), text('.gain'));
   await press(document.querySelector('[aria-label="Lift after"]'));
   const [wrapped, hasBar] = [text('h1'), Boolean(document.querySelector('.bar'))];

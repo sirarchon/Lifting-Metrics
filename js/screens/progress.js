@@ -15,11 +15,7 @@ export function progressScreen(render) {
   const unit = UNITS[kind];
   const points = progressPoints(state.sets, lift);
   const last = points.at(-1);
-  const shown = h('span', { class: 'shown' }, 'Nothing logged');
-  // The date of the last workout. The set joins it while a finger is on the chart.
-  const read = ({ best, date }, held) => shown.replaceChildren(`${dateText(date, today())} `,
-    held ? h('b', null, kind === 'weight' ? `${best.weight} lb × ${best.reps}` : setText(best)) : '');
-  if (last) read(last);
+  const bestText = ({ best }) => (kind === 'weight' ? `${best.weight} lb × ${best.reps}` : setText(best));
 
   const estimate = goalEstimate({ sets: state.sets, exercise: lift, today: today() });
   const goalDate = estimate?.reached
@@ -38,7 +34,7 @@ export function progressScreen(render) {
   });
 
   return h('main', { class: 'screen progress' },
-    h('div', { class: 'top' }, shown,
+    h('div', { class: 'top' }, h('span', { class: 'shown' }, last ? dateText(last.date, today()) : 'Nothing logged'),
       lifts.length > 1 && h('span', { class: 'arrows' }, turn(-1, 'Lift before'), turn(1, 'Lift after'))),
     lifts.length > 1
       ? pick('Lift', lifts.map((e) => [e.id, e.name]), lift.id, (id) => { chosen = id; render(); }, title)
@@ -50,7 +46,7 @@ export function progressScreen(render) {
           h('b', null, `${gain.by} ${gain.by === 1 && gain.kind === 'reps' ? 'rep' : UNITS[gain.kind]}`), ` since ${dateText(gain.since, today())}`),
         lift.goal && h('span', { class: 'aim' }, `Goal ${lift.goal} ${unit}`))),
     last && kind === 'weight' && h('p', { class: 'scale' }, `Chart: estimated best for ${lift.low} ${lift.low === 1 ? 'rep' : 'reps'}`),
-    h('div', { class: 'plot' }, last && chart(points, lift.goal, unit, read)),
+    h('div', { class: 'plot' }, last && chart(points, lift.goal, unit, bestText)),
     lift.goal && h('p', { class: 'goal' }, h('span', null, estimate?.date ? 'Goal date' : 'Goal'), h('span', null, goalDate)));
 }
 
@@ -65,9 +61,9 @@ function ticks(low, high) {
   return list.length > 1 ? list : [list[0] - step, list[0], list[0] + step];
 }
 
-function chart(points, goal, unit, read) {
-  const W = 375, H = 260;
-  const box = { left: 24, right: W - 52, top: 14, bottom: H - 30 };
+function chart(points, goal, unit, bestText) {
+  const W = 375, H = 276;
+  const box = { left: 24, right: W - 52, top: 30, bottom: H - 30 };
   const values = points.map((p) => p.value);
   if (goal) values.push(goal);
   const marks = ticks(Math.min(...values), Math.max(...values));
@@ -80,11 +76,15 @@ function chart(points, goal, unit, read) {
 
   const hair = s('line', { class: 'hair', y1: box.top, y2: box.bottom, x1: last.x, x2: last.x, visibility: 'hidden' });
   const dot = s('circle', { class: 'dot', r: 6, cx: last.x, cy: last.y });
+  // What was lifted that day, at the top of the line so a finger does not cover it.
+  const label = s('text', { class: 'label', y: 18, 'text-anchor': 'middle' });
   const show = (point, held) => {
+    label.replaceChildren(...(held ? [s('tspan', { class: 'strong' }, bestText(point)), `  ${dateText(point.date, today())}`] : []));
+    const half = label.getComputedTextLength() / 2;
+    label.setAttribute('x', Math.max(box.left + half, Math.min(W - 24 - half, point.x)));
     for (const [key, value] of [['x1', point.x], ['x2', point.x], ['visibility', held ? 'visible' : 'hidden']]) hair.setAttribute(key, value);
     dot.setAttribute('cx', point.x);
     dot.setAttribute('cy', point.y);
-    read(point, held);
   };
   let index = at.length - 1;
   const follow = (event) => {
@@ -117,7 +117,7 @@ function chart(points, goal, unit, read) {
     goal ? s('text', { class: 'strong', x: box.right + 12, y: y(goal) + 5 }, 'Goal') : null,
     points.length > 1 ? s('text', { x: box.left, y: H - 6 }, dateText(points[0].date, today())) : null,
     s('text', { x: last.x, y: H - 6, 'text-anchor': 'end' }, dateText(last.date, today())),
-    hair,
+    hair, label,
     s('polyline', { class: 'trend', points: at.map((p) => `${p.x},${p.y}`).join(' ') }),
     dot);
   return svg;
