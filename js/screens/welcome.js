@@ -3,6 +3,8 @@ import { h, s, go } from '../dom.js';
 import { choice } from '../form.js';
 import { backUp, backupFile } from '../export.js';
 import { state, today, restore, choosePlan } from '../store.js';
+import { LIFTS } from '../defaults.js';
+import { planScreen, firstStep } from './plan.js';
 
 // iPhones keep Safari and the home screen app apart, and Safari can clear what a site
 // saved after a week without a visit. Only iPhones and iPads say whether they are `standalone`.
@@ -12,13 +14,10 @@ let staying = false; // chose to carry on in Safari
 let gym = null;
 let wrong = false; // the file picked was not a backup
 
-export function welcomeScreen(render) {
+// `at` and `day` come from the address while a plan is being made: #plan/home/push
+export function welcomeScreen(render, at, day) {
   if (inSafari() && !staying) return installScreen(render);
-  const start = (own) => {
-    choosePlan(own, gym ?? state.gym);
-    go(own ? 'setup/exercises' : 'today');
-    render();
-  };
+  if (at in state.gyms && day in LIFTS) return planScreen(render, at, day);
   const file = backupFile(async (data) => {
     wrong = !data;
     if (data) await restore(data);
@@ -31,12 +30,12 @@ export function welcomeScreen(render) {
       h('p', null, 'This picks your workout each day, remembers every set, and says when to add weight.'),
       choice('Where do you lift?', Object.entries(state.gyms).map(([id, { name }]) => [id, name]), (id) => id === (gym ?? state.gym), (id) => (gym = id)),
       h('ul', { class: 'list apart' },
-        h('li', null, h('button', { class: 'row', onclick: () => start(false) },
+        h('li', null, h('button', { class: 'row', onclick: () => { choosePlan(gym ?? state.gym); go('today'); render(); } },
           h('span', { class: 'name' }, 'Use the ready-made plan', h('small', null, 'Push, pull and legs days')))),
         h('li', null, h('button', { class: 'row', onclick: () => file.click() },
           h('span', { class: 'name' }, 'Import a backup', h('small', null, wrong ? 'That file is not a backup' : 'From Safari or another phone'))))),
       file),
-    h('button', { class: 'main', onclick: () => start(true) }, 'Make my own plan'));
+    h('button', { class: 'main', onclick: () => go(firstStep(gym ?? state.gym)) }, 'Make my own plan'));
 }
 
 const share = () => s('svg', { class: 'share', viewBox: '0 0 24 28', 'aria-hidden': 'true' },

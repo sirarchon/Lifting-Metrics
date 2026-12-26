@@ -1,7 +1,7 @@
 import { h, go } from '../dom.js';
 import { amountText, clock, DAY_NAMES, EQUIPMENT_NAMES, UNITS, dateText } from '../words.js';
 import { measure } from '../rules.js';
-import { newExercise } from '../defaults.js';
+import { newExercise, idFor } from '../defaults.js';
 import { form, choice, textField, numberField } from '../form.js';
 import { toAmount } from '../food.js';
 import { backUp, backupFile } from '../export.js';
@@ -221,7 +221,7 @@ function saveExercise(e, existing) {
     const gyms = same.removed ? e.gyms : [...new Set([...same.gyms, ...e.gyms])];
     Object.assign(same, e, { id: same.id, gyms, removed: false });
   } else {
-    const base = e.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'exercise';
+    const base = idFor(e.name);
     let id = base;
     for (let n = 2; id === 'new' || state.exercises.some((other) => other.id === id); n++) id = `${base}-${n}`;
     state.exercises.push({ ...e, id });

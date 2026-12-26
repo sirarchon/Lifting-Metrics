@@ -84,11 +84,11 @@ export async function load() {
 let fresh = false; // nothing logged and no plan picked yet
 export const isNew = () => fresh;
 
-// The ready-made plan works at either gym, except for machines a home does not have.
-export function choosePlan(own, gym) {
+// A plan works at either gym, except for machines a home does not have.
+export function choosePlan(gym, lifts = EXERCISES) {
   fresh = false;
   state.gym = gym;
-  state.exercises = own ? [] : structuredClone(EXERCISES).map((e) => ({ ...e, gyms: e.gyms.includes('home') ? Object.keys(GYMS) : e.gyms }));
+  state.exercises = structuredClone(lifts).map((e) => ({ ...e, gyms: e.gyms.includes('home') ? Object.keys(GYMS) : e.gyms }));
   return save(['gym', 'exercises']);
 }
 

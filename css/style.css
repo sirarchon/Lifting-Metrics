@@ -99,6 +99,18 @@ nav a[aria-current] { color: var(--ink); text-decoration: underline var(--accent
 .steps .text { min-height: 0; }
 .share { width: 22px; height: 26px; vertical-align: -3px; fill: none; stroke: currentColor; stroke-width: 2.5; }
 
+/* Picking lifts for a first plan */
+.plan h1 { padding-bottom: 8px; }
+.plan .hint { padding-top: 4px; }
+.plan h2 { margin-top: 28px; }
+.plan .row { min-height: 66px; padding: 8px 0; }
+.plan small { display: block; font-size: 18px; color: var(--quiet); }
+.box { flex: none; width: 34px; height: 34px; display: grid; place-items: center; box-shadow: inset 0 0 0 3px var(--faint); }
+[aria-pressed="true"] > .box { background: var(--accent); box-shadow: none; }
+[aria-pressed="true"] > .box::before {
+  content: ""; width: 17px; height: 9px; border: solid var(--on-accent); border-width: 0 0 4px 4px; transform: translateY(-2px) rotate(-45deg);
+}
+
 .notice { background: var(--ink); color: var(--back); padding: 14px var(--side); }
 .broken { padding: 80px var(--side); font-size: 28px; }
 

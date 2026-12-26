@@ -295,7 +295,7 @@ export async function runFood() {
   const reload = async () => { Object.assign(state, { foods: [], targets: {} }); await load(); };
   const sum = () => [text('.calories'), text('.protein')].join(' | ');
 
-  await choosePlan(false, 'home');
+  await choosePlan('home');
 
   await goTo('food');
   await goTo('today');
@@ -357,9 +357,49 @@ export async function runFirst() {
   const { results, check } = checks();
 
   check('a new phone is asked for a plan', text('h1') === 'Welcome' && text('.main') === 'Make my own plan' && !document.querySelector('nav'));
-  await tap('Full gym');
+  const boxes = () => document.querySelectorAll('.plan .row').length;
+  const isPicked = (name) => buttons().find((b) => b.querySelector('.name')?.firstChild.textContent === name)?.getAttribute('aria-pressed');
+  const pickLift = (name) => press(buttons().find((b) => b.querySelector('.name')?.firstChild.textContent === name));
   await tap('Make my own plan');
-  check('its own plan starts empty', text('h1') === 'Exercises' && !document.querySelector('.row') && state.gym === 'full');
+  const atHome = boxes();
+  check('its own plan starts with push lifts, and none picked', text('h1') === 'Push' && atHome > 10 && !document.querySelector('[aria-pressed="true"]') && !text('.plan .scroll').includes('Machine'), `${atHome} lifts`);
+  await tap('Welcome');
+  await tap('Full gym');
+  document.querySelector('.main').click();
+  await wait(50);
+  await press(document.querySelector('.main'));
+  check('a full gym has more, and a double tap does not skip a day', text('h1') === 'Push' && boxes() > atHome, `${boxes()} lifts`);
+  await pickLift('Chest press');
+  await pickLift('Bench press');
+  await pickLift('Dips');
+  await pickLift('Dips');
+  await tap('Next: Pull');
+  await tap('Push');
+  check('picks are kept when going back', isPicked('Bench press') === 'true' && isPicked('Dips') === 'false');
+  await pickLift('Bench press');
+  await pickLift('Chest press');
+  await tap('Next: Pull');
+  await tap('Next: Legs');
+  await tap('Next: Every day');
+  const none = text('.main');
+  await pickLift('Planks');
+  check('with nothing picked it offers to add lifts by hand', none === 'Add my own lifts' && text('.main') === 'Start lifting' && !state.exercises.some((e) => e.id === 'planks'));
+  await tap('Legs');
+  await pickLift('Calf raises');
+  await tap('Pull');
+  await tap('Push');
+  await pickLift('Bench press');
+  await tap('Next: Pull');
+  await tap('Next: Legs');
+  await tap('Next: Every day');
+  await tap('Start lifting');
+  Object.assign(state, { exercises: [] });
+  await load();
+  check('the picked lifts are the plan, and it is kept', text('h1.day') === 'Push' && [...document.querySelectorAll('.today .row .name')].map((n) => n.textContent).join() === 'Bench press,Planks' &&
+    state.gym === 'full' && JSON.stringify(state.exercises.map((e) => [e.id, e.gyms.join('+'), e.low, e.high])) === JSON.stringify([['bench-press', 'home+full', 6, 10], ['calf-raises', 'full', 10, 15], ['planks', 'home+full', 6, 10]]));
+
+  await choosePlan('full', []);
+  await goTo('setup/exercises');
   await tap('Add exercise');
   const name = document.querySelector('.line');
   name.value = 'Squats';
@@ -382,7 +422,7 @@ export async function runFirst() {
   check('and Done works once there is a weight', !document.querySelector('.main').disabled && Boolean(text('.first')));
   await tap('Done');
   check('the hint goes after the first set', state.sets.length === 1 && !document.querySelector('.first'));
-  await choosePlan(false, 'full');
+  await choosePlan('full');
   check('the ready-made plan works at both gyms', exercisesFor('push').length === 6 && exercisesFor('pull').length === 4 && exercisesFor('legs').length === 1);
   await goTo('exercise/dead-hangs');
   check('a timed exercise asks for the time', text('.first') === 'Enter how long you held it' && document.querySelector('.main').disabled);
