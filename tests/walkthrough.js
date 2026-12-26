@@ -74,11 +74,17 @@ export async function run() {
 
   for (let i = 0; i < 40 && text('.main') === 'Done'; i++) await tap('Done');
   check('the last set leads to Finish', text('.main') === 'Finish' && text('h1') === 'Push');
-  check('finished lifts are ticked off', document.querySelectorAll('.check').length === 6 && text('.progressed') === '18 of 18 sets');
+  check('finished lifts are tucked away', text('.count') === '18 of 18' && text('.fold') === '6 lifts done' && !document.querySelector('.check'));
+  await tap('6 lifts done');
+  check('and unfold with a tap', document.querySelectorAll('.check').length === 6);
   await tap('Finish');
   check('Finish sums up the workout', text('h1') === 'Push' && text('.top span') === 'Finished' && text('.tiles').startsWith('18sets6lifts'), text('.tiles'));
   await tap('Done');
-  check('then Pull is next', text('h1') === 'Pull' && text('.top span') === 'Next');
+  check('then the day is done and Pull is tomorrow', text('h1') === 'Push done' && text('.tomorrow') === 'TomorrowPull' && text('.main') === 'Start Pull now');
+  await tap('Start Pull now');
+  check('Pull can still start early', state.active?.day === 'pull' && text('.main') === 'Done');
+  await tap('Today');
+  check('and backing out changes nothing', text('h1') === 'Push done' && !state.active);
 
   await fill({ endDaysAgo: 5, lastDay: 'push', workouts: 9 });
   await wait(300);
@@ -136,10 +142,10 @@ export async function run() {
   await finishWorkout();
   await goTo('setup');
   await goTo('today');
-  check('the cycle carries on from the picked day', text('h1') === 'Pull' && state.picked === null);
+  check('the cycle carries on from the picked day', text('.tomorrow') === 'TomorrowPull' && state.picked === null);
 
   await goTo('today');
-  await tap('Start');
+  await tap('Start Pull now');
   await tap('Done');
   const loggedSet = JSON.stringify(state.sets.at(-1));
   await tapNth('.set', 0);
@@ -269,6 +275,9 @@ export async function runFood() {
 
   Object.assign(state, { apiKey: null });
   await goTo('food');
+  await goTo('today');
+  check('Today leaves food out until it is used', !document.querySelector('.eat'));
+  await goTo('food');
   check('food starts empty', sum() === '0 cal | 0 g protein' && text('.main') === 'Add food', sum());
   await tap('Set daily targets');
   await number(0, '2,600');
@@ -290,6 +299,9 @@ export async function runFood() {
   await goTo('food');
   check('a double tap adds one food, and it is kept', state.foods.length === 1 && sum() === '210 of 2,600 cal | 20 g of 180 g protein', sum());
 
+  await goTo('today');
+  check('Today shows the food so far', text('.eat') === '210 of 2,600 cal20 g protein', text('.eat'));
+  await press(document.querySelector('.eat'));
   await tap('Add food');
   taps = 0;
   await press(document.querySelector('.food'));

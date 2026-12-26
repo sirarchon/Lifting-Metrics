@@ -3,7 +3,7 @@
 // so closing the app mid-workout loses nothing.
 
 import { GYMS, EXERCISES } from './defaults.js';
-import { workoutsOf, exerciseSessions, planExercise, fillSet, nextSetNumber, nextDay, moveExercise } from './rules.js';
+import { dayNumber, fromDayNumber, workoutsOf, exerciseSessions, planExercise, fillSet, nextSetNumber, nextDay, moveExercise } from './rules.js';
 
 export const state = {
   gym: 'home',
@@ -163,7 +163,13 @@ export function upNext() {
 }
 // Rest is only offered when it is what comes next, as the way back from another pick.
 export const dayChoices = () => [...availableDays(), ...(suggested().day === 'rest' ? ['rest'] : [])];
-export const workedOutToday = () => workoutsOf(state.sets).at(-1)?.date === today();
+export const nextTomorrow = () =>
+  nextDay({ sets: state.sets, today: fromDayNumber(dayNumber(today()) + 1), available: availableDays() }).day;
+// The last workout, if it was today. Null while another one is under way.
+export function doneToday() {
+  const last = workoutsOf(state.sets).at(-1);
+  return !state.active && last?.date === today() ? last.id : null;
+}
 
 // Every-day exercises group by date, because they are not part of a workout.
 export const sessionFor = (exercise) => (exercise.day === 'any' ? `any-${today()}` : state.active?.id ?? null);
