@@ -66,7 +66,7 @@ const fail = (message) => Object.assign(new Error(message), { forScreen: true })
 const isAmount = (v) => Number.isFinite(v) && v >= 0;
 
 export function readEstimate(status, body) {
-  if (status === 401 || status === 403) throw fail('Check the key in Setup');
+  if (status === 401 || status === 403) throw fail('Check the key in Settings');
   if (status === 400 && /credit balance/i.test(body?.error?.message ?? '')) throw fail('No API credit left');
   if (status === 429 || status >= 500) throw fail('Busy. Try again');
   if (status !== 200) throw fail('That did not work');

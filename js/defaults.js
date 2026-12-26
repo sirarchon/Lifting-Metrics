@@ -1,4 +1,4 @@
-// What a new phone starts with. All of it can be changed in Setup.
+// What a new phone starts with. All of it can be changed in Settings.
 
 const dumbbells = (to) => Array.from({ length: to / 5 }, (_, i) => (i + 1) * 5);
 

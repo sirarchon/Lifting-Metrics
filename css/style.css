@@ -227,7 +227,7 @@ nav a[aria-current] { color: var(--ink); text-decoration: underline var(--accent
 .lift .name { font-size: 22px; }
 .lift .cells { padding: 8px 0 0; }
 
-/* Setup */
+/* Settings */
 .setup .field.across { min-height: 64px; padding: 6px 0; }
 .setup .label { font-size: 22px; color: var(--ink); }
 .choice .on { color: var(--ink); text-decoration: underline var(--accent) 4px; text-underline-offset: 8px; }
@@ -272,7 +272,7 @@ textarea.line { font-family: inherit; font-weight: inherit; line-height: 1.35; b
 .progress h1 { font-size: min(40px, 10.6vw); line-height: 1; letter-spacing: -0.025em; }
 .progress .arrows { color: var(--ink); }
 .shown b, .gain b { color: var(--ink); }
-.shown b { margin-right: 4px; }
+.shown b { margin-left: 5px; }
 .far { padding: 14px var(--side) 0; color: var(--quiet); font-size: min(20px, 4.9vw); }
 .far p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; padding-top: 8px; }
 .gain .up { display: inline-block; margin-right: 8px; }
@@ -281,6 +281,7 @@ textarea.line { font-family: inherit; font-weight: inherit; line-height: 1.35; b
 .plot { flex: 1; min-height: 0; display: flex; align-items: center; }
 .plot svg { width: 100%; max-height: 100%; touch-action: pan-y; }
 .plot svg:focus-visible { outline-offset: -4px; }
+.plot svg.held { outline: none; }
 .plot text { fill: var(--quiet); font-size: 15px; }
 .plot .strong { fill: var(--ink); }
 .plot .grid { stroke: var(--press); stroke-width: 1; }

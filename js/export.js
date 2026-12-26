@@ -1,4 +1,4 @@
-// Hands the backup file to the phone and remembers when. Used by Setup and Today.
+// Hands the backup file to the phone and remembers when. Used by Settings and Today.
 import { h } from './dom.js';
 import { makeBackup } from './backup.js';
 import { state, save, today } from './store.js';

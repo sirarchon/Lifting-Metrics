@@ -17,7 +17,7 @@ test('every failure has a short message for the screen', () => {
     try { readEstimate(status, body); } catch (error) { assert.ok(error.forScreen); return error.message; }
   };
   const again = 'No estimate this time. Try again';
-  assert.equal(message(401, {}), 'Check the key in Setup');
+  assert.equal(message(401, {}), 'Check the key in Settings');
   assert.equal(message(400, { error: { message: 'Your credit balance is too low' } }), 'No API credit left');
   assert.equal(message(529, null), 'Busy. Try again');
   assert.equal(message(404, null), 'That did not work');

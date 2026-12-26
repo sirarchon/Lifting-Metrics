@@ -16,8 +16,9 @@ export function progressScreen(render) {
   const points = progressPoints(state.sets, lift);
   const last = points.at(-1);
   const shown = h('span', { class: 'shown' }, 'Nothing logged');
-  const read = ({ best, date }) => shown.replaceChildren(
-    h('b', null, kind === 'weight' ? `${best.weight} lb × ${best.reps}` : setText(best)), ` ${dateText(date, today())}`);
+  // The date of the last workout. The set joins it while a finger is on the chart.
+  const read = ({ best, date }, held) => shown.replaceChildren(`${dateText(date, today())} `,
+    held ? h('b', null, kind === 'weight' ? `${best.weight} lb × ${best.reps}` : setText(best)) : '');
   if (last) read(last);
 
   const estimate = goalEstimate({ sets: state.sets, exercise: lift, today: today() });
@@ -83,7 +84,7 @@ function chart(points, goal, unit, read) {
     for (const [key, value] of [['x1', point.x], ['x2', point.x], ['visibility', held ? 'visible' : 'hidden']]) hair.setAttribute(key, value);
     dot.setAttribute('cx', point.x);
     dot.setAttribute('cy', point.y);
-    read(point);
+    read(point, held);
   };
   let index = at.length - 1;
   const follow = (event) => {
@@ -97,11 +98,13 @@ function chart(points, goal, unit, read) {
   const svg = s('svg', {
     viewBox: `0 0 ${W} ${H}`, tabindex: 0, role: 'img',
     'aria-label': points.map((p) => `${p.date}: ${Math.round(p.value)} ${unit}`).join(', '),
-    onpointerdown: follow, onpointermove: follow, onpointerleave: rest, onpointercancel: rest, onblur: rest,
+    // The outline is for the arrow keys, not for a finger.
+    onpointerdown: (e) => { svg.classList.add('held'); follow(e); }, onpointermove: follow, onpointerleave: rest, onpointercancel: rest, onblur: rest,
     onkeydown: (e) => {
       const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
       if (!by) return;
       e.preventDefault();
+      svg.classList.remove('held');
       index = Math.max(0, Math.min(at.length - 1, index + by));
       show(at[index], true);
     },

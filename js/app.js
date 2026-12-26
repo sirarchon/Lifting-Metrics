@@ -11,7 +11,7 @@ import { setupScreen } from './screens/setup.js';
 import { startUpdates, restartIfReady } from './update.js';
 
 const SCREENS = { today: todayScreen, exercise: exerciseScreen, progress: progressScreen, history: historyScreen, finished: finishedScreen, food: foodScreen, setup: setupScreen };
-const TABS = [['today', 'Today'], ['food', 'Food'], ['progress', 'Progress'], ['history', 'History'], ['setup', 'Setup']];
+const TABS = [['today', 'Today'], ['food', 'Food'], ['progress', 'Progress'], ['history', 'History'], ['setup', 'Settings']];
 const FULL = ['exercise', 'finished']; // screens without tabs
 const app = document.getElementById('app');
 const notice = h('div', { class: 'notice', role: 'alert', hidden: true });
@@ -37,7 +37,7 @@ function render({ moved = false } = {}) {
 
 onSaveError((error) => {
   notice.hidden = !error;
-  notice.textContent = error ? 'Not saved. Export a backup in Setup.' : '';
+  notice.textContent = error ? 'Not saved. Export a backup in Settings.' : '';
 });
 
 window.addEventListener('hashchange', () => render());

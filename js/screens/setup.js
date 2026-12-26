@@ -61,7 +61,7 @@ function overview(render) {
       ];
 
   return h('main', { class: 'screen setup' },
-    h('div', { class: 'top' }, h('span', null, 'Setup')),
+    h('div', { class: 'top' }, h('span', null, 'Settings')),
     h('div', { class: 'scroll' },
       h('ul', { class: 'list' },
         row('Exercises', String(state.exercises.filter((e) => !e.removed).length), () => go('setup/exercises')),
@@ -85,7 +85,7 @@ function exercisesScreen() {
   const where = (e) => (e.gyms.length > 1 ? 'Both' : state.gyms[e.gyms[0]].name);
   return h('main', { class: 'screen exercises' },
     h('div', { class: 'top' },
-      h('button', { class: 'back', onclick: () => go('setup') }, 'Setup'),
+      h('button', { class: 'back', onclick: () => go('setup') }, 'Settings'),
       h('button', { class: 'text', onclick: () => go('setup/order') }, 'Reorder')),
     h('h1', null, 'Exercises'),
     h('div', { class: 'scroll' }, byDay(1, (e) => row(e.name, where(e), () => go(`setup/exercise/${e.id}`)))),

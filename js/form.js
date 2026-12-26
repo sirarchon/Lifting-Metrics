@@ -1,8 +1,8 @@
-// The pieces that forms are made of, shared by Setup and Food.
+// The pieces that forms are made of, shared by Settings and Food.
 import { h, go } from './dom.js';
 
 // `back` is where the arrow leads. Saving goes there too unless `next` says otherwise.
-export function form(title, fields, onsave, ready = () => true, [back, backName] = ['setup', 'Setup'], next = back) {
+export function form(title, fields, onsave, ready = () => true, [back, backName] = ['setup', 'Settings'], next = back) {
   let done = false; // a double tap saves once
   const main = h('button', {
     class: 'main', onclick: () => {
