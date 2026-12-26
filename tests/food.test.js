@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { totalOf, eatenBefore, mealOf, toAmount } from '../js/food.js';
+import { totalOf, eatenBefore, toAmount } from '../js/food.js';
 
 const food = (at, name, calories = 100, protein = 10) => ({ id: String(at), at, date: '2026-12-01', name, calories, protein });
 
@@ -16,13 +16,6 @@ test('foods eaten before: most often first, then latest, with the latest numbers
   assert.deepEqual(eatenBefore(foods, ' YOG').map((f) => f.name), ['Yogurt']);
   assert.equal(eatenBefore(foods, '', 2).length, 2);
   assert.deepEqual(eatenBefore(foods, 'soup'), []);
-});
-
-test('several foods become one meal', () => {
-  assert.deepEqual(mealOf([food(1, '2 eggs', 140, 12), food(2, 'toast', 80, 3), food(3, 'banana', 105, 1)]),
-    { name: '2 eggs, toast and banana', calories: 325, protein: 16 });
-  assert.equal(mealOf([food(1, 'eggs'), food(2, 'toast')]).name, 'Eggs and toast');
-  assert.equal(mealOf([food(1, 'banana')]).name, 'Banana');
 });
 
 test('reads typed amounts', () => {

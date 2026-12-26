@@ -4,6 +4,7 @@ import { workoutSummary } from '../rules.js';
 import { totalOf } from '../food.js';
 import { backupDue } from '../backup.js';
 import { backUp } from '../export.js';
+import { inSafari } from './welcome.js';
 import {
   state, today, upNext, exercisesFor, loggedFor, planFor, isDone, setsIn, startWorkout, finishWorkout,
   setUsual, doneToday, nextTomorrow, dropUntouchedWorkout, dayChoices, pickDay, switchGym,
@@ -57,8 +58,9 @@ export function todayScreen(render, page) {
   const { foods, targets } = state;
   const eaten = totalOf(foods.filter((f) => f.date === today()));
 
-  const backup = !started && backupDue({ logged: [...state.sets, ...foods], lastBackup: state.lastBackup, today: today() }) &&
-    h('div', { class: 'prompt' },
+  const backup = started ? null : inSafari()
+    ? h('div', { class: 'prompt' }, h('span', null, 'Only saved in Safari'), h('button', { class: 'text', onclick: () => go('move') }, 'Move to app'))
+    : backupDue({ logged: [...state.sets, ...foods], lastBackup: state.lastBackup, today: today() }) && h('div', { class: 'prompt' },
       h('span', null, state.lastBackup ? `Last backup ${dateText(state.lastBackup, today())}` : 'No backup yet'),
       h('button', { class: 'text', onclick: async () => { if (await backUp()) render(); } }, 'Back up'));
   // Out of the way while lifting, and for anyone who does not count.
@@ -96,7 +98,7 @@ export function todayScreen(render, page) {
   const title = h('h1', { class: 'day' }, next.day ? DAY_NAMES[next.day] : 'Nothing yet');
 
   let action = null;
-  if (!next.day) action = h('button', { class: 'main', onclick: () => go('setup') }, 'Add exercises');
+  if (!next.day) action = h('button', { class: 'main', onclick: () => go('setup/exercises') }, 'Add exercises');
   else if (started && !left.length) action = h('button', { class: 'main', onclick: finish }, 'Finish');
   else if (next.day === 'rest') action = h('button', { class: 'main', onclick: begin }, `Start ${DAY_NAMES[next.start]}`);
   else action = h('button', { class: 'main', onclick: begin }, started ? 'Continue' : 'Start');

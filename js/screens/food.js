@@ -1,13 +1,12 @@
 import { h, go, replace } from '../dom.js';
 import { state, today, addFood, changeFood, removeFood, putFoodBack } from '../store.js';
 import { dayNumber, fromDayNumber } from '../rules.js';
-import { totalOf, eatenBefore, mealOf, capital, toAmount } from '../food.js';
-import { estimate } from '../estimate.js';
+import { totalOf, eatenBefore, capital, toAmount } from '../food.js';
 import { dateText, weekdayText, amountText } from '../words.js';
 import { form, textField, numberField } from '../form.js';
 
 let removed = null; // the last food removed here, so it can be put back
-let meal = null; // what is being added: { date, text, busy, message, items, arrived }
+let typed = null; // the name being typed for a new food: { date, text }
 
 const isDay = (date) => /^\d{4}-\d{2}-\d{2}$/.test(date) && fromDayNumber(dayNumber(date)) === date;
 const link = (date, ...parts) => ['food', ...(parts.length || date !== today() ? [date] : []), ...parts].join('/');
@@ -17,7 +16,6 @@ export function foodScreen(render, date = today(), page, id) {
   if (!isDay(date) || date > today()) return replace('food');
   if (page === 'add') return addScreen(render, date);
   if (page === 'numbers') return numbersScreen(date, id);
-  if (page === 'check') return checkScreen(date, id);
   return dayScreen(render, date);
 }
 
@@ -58,59 +56,19 @@ function dayScreen(render, date) {
 
 // ---------- adding ----------
 
-// Smaller photos upload faster and cost less. 1280 pixels is plenty to see what is there.
-async function shrink(file) {
-  const image = await createImageBitmap(file);
-  const scale = Math.min(1, 1280 / Math.max(image.width, image.height));
-  const canvas = h('canvas', { width: Math.round(image.width * scale), height: Math.round(image.height * scale) });
-  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
-  image.close();
-  return canvas.toDataURL('image/jpeg', 0.8).split(',')[1];
-}
-
 function addScreen(render, date) {
-  if (meal?.date !== date) meal = { date, text: '', busy: false, message: '', items: [], arrived: false };
-  if (meal.arrived) {
-    meal.arrived = false;
-    return replace(link(date, 'check'));
-  }
-  const now = meal;
-  const here = link(date, 'add');
-  const hasKey = Boolean(state.apiKey);
+  if (typed?.date !== date) typed = { date, text: '' };
   let added = false; // a double tap adds once
 
-  const ask = async (file) => {
-    if (now.busy) return;
-    Object.assign(now, { busy: true, message: '' });
-    render();
-    try {
-      now.items = await estimate({ text: now.text, photo: file && await shrink(file) }, state.apiKey);
-      now.arrived = true;
-    } catch (error) {
-      now.message = error.forScreen ? error.message : 'That photo could not be opened';
-      if (!error.forScreen) console.error(error);
-    }
-    now.busy = false;
-    // An answer that comes after leaving this screen waits until it is opened again.
-    if (meal === now && location.hash === `#${here}`) render();
-  };
   const numbers = () => go(link(date, 'numbers'));
-  const next = () => (hasKey ? now.text.trim() && ask() : numbers());
-
-  const camera = h('input', {
-    type: 'file', accept: 'image/*', capture: 'environment', hidden: true,
-    onchange: () => camera.files[0] && ask(camera.files[0]),
-  });
-  const main = h('button', { class: 'main', onclick: next }, !hasKey ? 'Enter numbers' : now.busy ? 'Estimating' : 'Estimate');
   const again = h('div');
   const show = () => {
-    main.disabled = now.busy || (hasKey && !now.text.trim());
-    const foods = eatenBefore(state.foods, now.text);
+    const foods = eatenBefore(state.foods, typed.text);
     again.replaceChildren(...(foods.length ? [h('h2', null, 'Add again'), h('ul', null, foods.map((f) => foodRow(f, () => {
       if (added) return;
       added = true;
       addFood(date, f);
-      meal = null;
+      typed = null;
       go(link(date));
     })))] : []));
   };
@@ -123,53 +81,12 @@ function addScreen(render, date) {
     h('div', { class: 'scroll' },
       h('label', { class: 'field' }, h('span', { class: 'label' }, 'What did you eat?'),
         h('textarea', {
-          class: 'line', rows: 1, value: now.text, enterkeyhint: 'go', autocomplete: 'off',
-          oninput: (e) => { now.text = e.target.value; show(); },
-          onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); next(); } },
+          class: 'line', rows: 1, value: typed.text, enterkeyhint: 'go', autocomplete: 'off',
+          oninput: (e) => { typed.text = e.target.value; show(); },
+          onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); numbers(); } },
         })),
-      h('p', { class: 'wrong', role: 'alert' }, now.message),
-      hasKey
-        ? h('div', { class: 'ways' },
-            h('button', { class: 'text', disabled: now.busy, onclick: () => camera.click() }, 'Take a photo'),
-            h('button', { class: 'text', onclick: numbers }, 'Enter numbers'))
-        : h('p', { class: 'hint' }, 'Estimates from words or a photo need a Claude API key. ',
-            h('button', { class: 'text', onclick: () => go('setup/key') }, 'Add key')),
       again),
-    camera, main);
-}
-
-// ---------- checking an estimate ----------
-
-function checkScreen(date, id) {
-  const items = meal?.date === date ? meal.items : [];
-  if (!items.length) return replace(link(date, 'add'));
-  const item = items[id];
-  if (item) {
-    return foodForm({
-      title: 'Fix food', food: item, back: [link(date, 'check'), 'Estimate'],
-      onsave: (values) => Object.assign(item, values),
-      onremove: () => items.splice(id, 1),
-    });
-  }
-  const total = totalOf(items);
-  let saved = false;
-
-  return h('main', { class: 'screen' },
-    h('div', { class: 'top' }, h('button', { class: 'back', onclick: () => go(link(date, 'add')) }, 'Add food'), h('span', null, 'Estimate')),
-    h('h1', null, 'Look right?'),
-    h('div', { class: 'scroll' },
-      h('p', { class: 'hint' }, 'Tap anything to change it.'),
-      h('ul', null, items.map((f, i) => foodRow(f, () => go(link(date, 'check', i))))),
-      h('div', { class: 'total' }, h('span', null, 'Total'), h('span', null, `${amountText(total.calories)} cal`, h('small', null, `${amountText(total.protein)} g protein`)))),
-    h('button', {
-      class: 'main', onclick: () => {
-        if (saved) return;
-        saved = true;
-        addFood(date, mealOf(items));
-        meal = null;
-        go(link(date));
-      },
-    }, 'Save'));
+    h('button', { class: 'main', onclick: numbers }, 'Enter numbers'));
 }
 
 // ---------- entering or fixing numbers ----------
@@ -199,7 +116,7 @@ function numbersScreen(date, id) {
     });
   }
   return foodForm({
-    title: 'Enter numbers', food: { name: meal?.date === date ? meal.text.trim() : '' }, back: [link(date, 'add'), 'Add food'], next: link(date),
-    onsave: (values) => { addFood(date, values); meal = null; },
+    title: 'Enter numbers', food: { name: typed?.date === date ? typed.text.trim() : '' }, back: [link(date, 'add'), 'Add food'], next: link(date),
+    onsave: (values) => { addFood(date, values); typed = null; },
   });
 }

@@ -18,7 +18,6 @@ const state = {
   jumps: { 'lying-flies': { session: 'w', jump: 2 } },
   draft: null,
   lastBackup: null,
-  apiKey: 'sk-ant-secret',
 };
 
 test('a backup restores everything', () => {
@@ -40,10 +39,6 @@ test('a reminder after two weeks without a backup', () => {
   assert.equal(due('2026-12-05', '2026-12-19'), true);
   assert.equal(due('2026-12-11', '2027-01-30'), false); // nothing new to save
   assert.equal(due(null, '2026-12-15', []), false);
-});
-
-test('the API key never goes in the file', () => {
-  assert.ok(!makeBackup(state, new Date()).includes('sk-ant'));
 });
 
 test('anything else is refused', () => {

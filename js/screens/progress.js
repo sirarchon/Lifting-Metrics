@@ -45,7 +45,6 @@ export function progressScreen(render) {
         gain && h('span', { class: 'gain' }, h('i', { class: 'up', role: 'img', 'aria-label': 'Up' }),
           h('b', null, `${gain.by} ${gain.by === 1 && gain.kind === 'reps' ? 'rep' : UNITS[gain.kind]}`), ` since ${dateText(gain.since, today())}`),
         lift.goal && h('span', { class: 'aim' }, `Goal ${lift.goal} ${unit}`))),
-    last && kind === 'weight' && h('p', { class: 'scale' }, `Chart: estimated best for ${lift.low} ${lift.low === 1 ? 'rep' : 'reps'}`),
     h('div', { class: 'plot' }, last && chart(points, lift.goal, unit, bestText)),
     lift.goal && h('p', { class: 'goal' }, h('span', null, estimate?.date ? 'Goal date' : 'Goal'), h('span', null, goalDate)));
 }

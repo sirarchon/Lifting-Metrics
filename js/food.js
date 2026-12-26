@@ -24,13 +24,6 @@ export function eatenBefore(foods, search = '', most = 20) {
 
 export const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
-// Several foods saved as one meal: "2 eggs, 2 slices of toast and banana".
-export function mealOf(items) {
-  const names = items.map((item) => item.name);
-  const name = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
-  return { name: capital(name), ...totalOf(items) };
-}
-
 // Reads a whole number of zero or more, or null when the box is empty or makes no sense.
 export function toAmount(text) {
   const n = Number(String(text).trim().replace(/,(?=\d{3}\b)/g, '').replace(',', '.'));

@@ -60,6 +60,12 @@ export function exerciseScreen(render, id) {
   };
   if (values) main.disabled = !isReady(kind, values);
 
+  // Nothing to fill in yet, so say what to enter. Done stays off until then.
+  const first = !last && !logged.length && {
+    weight: `Pick a weight you can lift ${exercise.low === 1 ? 'once' : `${exercise.low} times`}`,
+    seconds: 'Enter how long you held it',
+  }[kind];
+
   const choices = current && !logged.length && !removed && current.plan.up ? current.plan.choices : [];
   const picked = state.jumps[id]?.session === state.active?.id ? state.jumps[id]?.jump ?? 1 : 1;
 
@@ -79,6 +85,7 @@ export function exerciseScreen(render, id) {
             class: c.jump === picked ? 'on' : '', 'aria-pressed': String(c.jump === picked),
             onclick: () => { pickJump(exercise, c.jump); render(); },
           }, c.jump === 0 ? `Keep ${c.weight}` : String(c.weight)))),
+        first && h('p', { class: 'first' }, first),
         values && controls({ kind, equipment: exercise.equipment, gear: gear(), values, onchange }),
         fixing && h('button', { class: 'text remove', onclick: () => { removeSet(fixing.id); removed = fixing; editing = null; render(); } }, 'Remove set'),
         removed && !fixing && h('button', { class: 'text remove', onclick: () => { putBack(removed); removed = null; render(); } }, 'Undo remove'))),

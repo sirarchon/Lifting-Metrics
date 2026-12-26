@@ -1,4 +1,4 @@
-// The pieces that forms are made of, shared by Settings and Food.
+// The pieces that forms are made of, shared by Settings, Food and Welcome.
 import { h, go } from './dom.js';
 
 // `back` is where the arrow leads. Saving goes there too unless `next` says otherwise.
@@ -31,3 +31,15 @@ export const numberField = (label, unit, value, oninput, placeholder = 'None') =
     h('span', { class: 'amount' },
       h('input', { type: 'text', inputmode: 'decimal', value: value ?? '', placeholder, autocomplete: 'off', oninput: (e) => oninput(e.target.value) }),
       h('span', { class: 'unit' }, unit)));
+
+// Words side by side, with the ones picked underlined. options: [[value, name], ...]
+export function choice(label, options, isOn, pick) {
+  const buttons = options.map(([value, name]) =>
+    h('button', { onclick: () => { pick(value); mark(); } }, name));
+  const mark = () => options.forEach(([value], i) => {
+    buttons[i].className = isOn(value) ? 'on' : '';
+    buttons[i].setAttribute('aria-pressed', String(isOn(value)));
+  });
+  mark();
+  return field(label, h('div', { class: 'choice', role: 'group', 'aria-label': label }, buttons));
+}

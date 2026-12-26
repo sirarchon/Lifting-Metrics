@@ -2,10 +2,9 @@ import { h, go } from '../dom.js';
 import { amountText, clock, DAY_NAMES, EQUIPMENT_NAMES, UNITS, dateText } from '../words.js';
 import { measure } from '../rules.js';
 import { newExercise } from '../defaults.js';
-import { form, field, textField, numberField } from '../form.js';
+import { form, choice, textField, numberField } from '../form.js';
 import { toAmount } from '../food.js';
-import { readBackup } from '../backup.js';
-import { backUp } from '../export.js';
+import { backUp, backupFile } from '../export.js';
 import { state, save, restore, exerciseById, moveInDay, setRest, setTargets, today } from '../store.js';
 
 const DAYS = ['push', 'pull', 'legs', 'any'];
@@ -16,7 +15,6 @@ export function setupScreen(render, page, id) {
   if (page === 'order') return orderScreen(render);
   if (page === 'weights') return weightsForm(id);
   if (page === 'targets') return targetsForm();
-  if (page === 'key') return keyForm();
   return overview(render);
 }
 
@@ -29,15 +27,10 @@ const row = (name, value, onclick) =>
   h('li', null, h('button', { class: 'row', onclick }, h('span', { class: 'name' }, name), h('span', { class: 'value' }, value)));
 
 function overview(render) {
-  const file = h('input', {
-    type: 'file', accept: '.json,application/json', hidden: true,
-    onchange: async () => {
-      const text = await file.files[0]?.text();
-      if (text == null) return;
-      waiting = readBackup(text);
-      backupStatus = waiting ? '' : 'That file is not a backup';
-      render();
-    },
+  const file = backupFile((data) => {
+    waiting = data;
+    backupStatus = data ? '' : 'That file is not a backup';
+    render();
   });
 
   const backup = waiting
@@ -69,8 +62,7 @@ function overview(render) {
         h('li', null, counter('Rest timer', () => state.restSeconds, setRest, () => 0, () => 600, 15, (v) => (v ? clock(v) : 'Off')))),
       h('ul', { class: 'list apart' }, waiting ? h('li', null, backup) : backup),
       h('ul', { class: 'list apart' },
-        row('Daily targets', state.targets.calories ? `${amountText(state.targets.calories)} cal` : state.targets.protein ? `${state.targets.protein} g` : 'Not set', () => go('setup/targets')),
-        row('Claude API key', state.apiKey ? 'Saved' : 'Not set', () => go('setup/key'))),
+        row('Daily targets', state.targets.calories ? `${amountText(state.targets.calories)} cal` : state.targets.protein ? `${state.targets.protein} g` : 'Not set', () => go('setup/targets'))),
       file));
 }
 
@@ -82,13 +74,18 @@ const byDay = (atLeast, item) => DAYS.map((day) => {
 });
 
 function exercisesScreen() {
+  const some = state.exercises.some((e) => !e.removed);
   const where = (e) => (e.gyms.length > 1 ? 'Both' : state.gyms[e.gyms[0]].name);
   return h('main', { class: 'screen exercises' },
     h('div', { class: 'top' },
       h('button', { class: 'back', onclick: () => go('setup') }, 'Settings'),
-      h('button', { class: 'text', onclick: () => go('setup/order') }, 'Reorder')),
+      some && h('button', { class: 'text', onclick: () => go('setup/order') }, 'Reorder')),
     h('h1', null, 'Exercises'),
-    h('div', { class: 'scroll' }, byDay(1, (e) => row(e.name, where(e), () => go(`setup/exercise/${e.id}`)))),
+    h('div', { class: 'scroll' },
+      !some && h('p', { class: 'hint' }, 'Add the lifts you do. Push is chest, shoulders and triceps. Pull is back and biceps.'),
+      some && !state.sets.length && h('p', { class: 'hint' }, 'Add as many as you like. ',
+        h('button', { class: 'text', onclick: () => go('today') }, 'Start lifting')),
+      byDay(1, (e) => row(e.name, where(e), () => go(`setup/exercise/${e.id}`)))),
     h('button', { class: 'main', onclick: () => go('setup/exercise/new') }, 'Add exercise'));
 }
 
@@ -117,17 +114,6 @@ function orderScreen(render) {
 
 // ---------- form pieces ----------
 
-function choice(label, options, isOn, pick) {
-  const buttons = options.map(([value, name]) =>
-    h('button', { onclick: () => { pick(value); mark(); } }, name));
-  const mark = () => options.forEach(([value], i) => {
-    buttons[i].className = isOn(value) ? 'on' : '';
-    buttons[i].setAttribute('aria-pressed', String(isOn(value)));
-  });
-  mark();
-  return field(label, h('div', { class: 'choice', role: 'group', 'aria-label': label }, buttons));
-}
-
 function counter(label, read, change, min, max, step = 1, show = String) {
   const number = h('output', null, show(read()));
   const move = (by) => {
@@ -148,9 +134,12 @@ const toNumber = (text) => {
 
 // ---------- one exercise ----------
 
+// A new exercise is for this gym only if others are. Otherwise it is for every gym.
+const usualGyms = () => (state.exercises.some((e) => !e.removed && e.gyms.join() === state.gym) ? [state.gym] : Object.keys(state.gyms));
+
 function exerciseForm(id) {
   const existing = exerciseById(id);
-  const e = existing ? structuredClone(existing) : newExercise({ name: '', day: 'push', gyms: [state.gym] });
+  const e = existing ? structuredClone(existing) : newExercise({ name: '', day: 'push', gyms: usualGyms() });
   let goalText = e.goal ?? '';
   let more = false;
   const fields = h('div');
@@ -276,18 +265,4 @@ function targetsForm() {
   return form('Daily targets', [number('calories', 'Calories', 'cal'), number('protein', 'Protein', 'g')],
     () => setTargets({ calories: read('calories'), protein: read('protein') }),
     () => ['calories', 'protein'].every((key) => blank(key) || read(key) > 0));
-}
-
-// ---------- the key for food estimates ----------
-
-function keyForm() {
-  let key = '';
-  return form('Claude API key', [
-    h('label', { class: 'field' }, h('span', { class: 'label' }, 'Stays on this phone'),
-      h('input', { class: 'line', type: 'password', autocomplete: 'off', placeholder: state.apiKey ? 'Saved' : '', oninput: (e) => (key = e.target.value.trim()) })),
-    state.apiKey && h('button', { class: 'text end', onclick: () => { state.apiKey = null; save(['apiKey']); go('setup'); } }, 'Remove key'),
-  ], () => {
-    state.apiKey = key;
-    save(['apiKey']);
-  }, () => key !== '');
 }

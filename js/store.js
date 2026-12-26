@@ -19,7 +19,6 @@ export const state = {
   restSeconds: 90, // rest between sets, 0 for no timer
   restUntil: null, // when the current rest ends
   lastBackup: null,
-  apiKey: null,
 };
 const KEYS = Object.keys(state).filter((key) => !['sets', 'foods'].includes(key));
 
@@ -64,18 +63,33 @@ export async function load() {
   db = await open();
   const tx = db.transaction(['sets', 'values']);
   const values = tx.objectStore('values');
-  const [sets, foods, ...saved] = await Promise.all([
+  const [sets, foods, oldKey, ...saved] = await Promise.all([
     result(tx.objectStore('sets').getAll()),
     result(values.getAll(allFood())),
+    result(values.getKey('apiKey')),
     ...KEYS.map((key) => result(values.get(key))),
   ]);
   state.sets = sets;
   state.foods = foods.flat();
+  fresh = !sets.length && !foods.length && saved[KEYS.indexOf('exercises')] === undefined;
   KEYS.forEach((key, i) => {
     if (saved[i] !== undefined) state[key] = saved[i];
   });
+  // Food estimates are gone, so a Claude key saved for them should not stay on the phone.
+  if (oldKey) write((_, store) => store.delete('apiKey'));
   navigator.storage?.persist?.().catch(() => {});
   closeOldWorkout();
+}
+
+let fresh = false; // nothing logged and no plan picked yet
+export const isNew = () => fresh;
+
+// The ready-made plan works at either gym, except for machines a home does not have.
+export function choosePlan(own, gym) {
+  fresh = false;
+  state.gym = gym;
+  state.exercises = own ? [] : structuredClone(EXERCISES).map((e) => ({ ...e, gyms: e.gyms.includes('home') ? Object.keys(GYMS) : e.gyms }));
+  return save(['gym', 'exercises']);
 }
 
 let saving = Promise.resolve();
@@ -118,6 +132,7 @@ export function restore(data) {
   for (const key of ['restSeconds', 'foods', 'targets']) state[key] = data[key] ?? state[key];
   state.lastBackup = data.savedAt?.slice(0, 10) ?? state.lastBackup; // that file is the backup
   state.draft = state.picked = state.restUntil = null;
+  fresh = false;
   closeOldWorkout();
   return write((sets, store) => {
     sets.clear();

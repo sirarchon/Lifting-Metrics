@@ -1,7 +1,7 @@
 // Drives the real screens through the "done when" list from the design doc.
 // From the browser console, on a browser with nothing worth keeping:
 //   (await import('/tests/walkthrough.js')).run()
-import { state, load, finishWorkout, addFood, setTargets } from '../js/store.js';
+import { state, load, saved, choosePlan, exercisesFor, finishWorkout, addFood, setTargets } from '../js/store.js';
 import { makeBackup } from '../js/backup.js';
 import { fill } from './sample.js';
 
@@ -281,7 +281,7 @@ export async function run() {
   return results;
 }
 
-// The Food tab on its own, with a stand-in for Claude's answers:
+// The Food tab on its own:
 //   (await import('/tests/walkthrough.js')).runFood()
 export async function runFood() {
   const { results, check } = checks();
@@ -295,7 +295,8 @@ export async function runFood() {
   const reload = async () => { Object.assign(state, { foods: [], targets: {} }); await load(); };
   const sum = () => [text('.calories'), text('.protein')].join(' | ');
 
-  Object.assign(state, { apiKey: null });
+  await choosePlan(false, 'home');
+
   await goTo('food');
   await goTo('today');
   check('Today leaves food out until it is used', !document.querySelector('.eat'));
@@ -308,7 +309,7 @@ export async function runFood() {
   await goTo('food');
   await tap('Add food');
   await type('.line', 0, 'Protein bar');
-  check('without a key it offers numbers', text('.main') === 'Enter numbers');
+  check('a new food is entered as numbers', text('.main') === 'Enter numbers' && !document.querySelector('.scroll button'));
   await tap('Enter numbers');
   check('the typed name carries over, and calories are needed', document.querySelector('.line').value === 'Protein bar' && document.querySelector('.main').disabled);
   await number(0, '210');
@@ -347,67 +348,47 @@ export async function runFood() {
   check('food can be added to it', text('h1') === 'Yesterday' && text('.food .name').startsWith('Protein bar') && state.foods.length === 3);
   await press(document.querySelector('[aria-label="Day after"]'));
   check('and today is unchanged', text('h1') === 'Today' && sum().startsWith('610 of') && document.querySelector('[aria-label="Day after"]').disabled);
+  return results;
+}
 
-  const realFetch = window.fetch;
-  const asked = [];
-  let reply = [{ name: '2 eggs', calories: 140, protein: 12 }, { name: 'toast', calories: 80, protein: 3 }, { name: 'banana', calories: 105, protein: 1 }];
-  let slow = 0;
-  window.fetch = async (url, options) => {
-    asked.push(JSON.parse(options.body).messages[0].content);
-    await wait(slow);
-    if (!reply) throw new TypeError('Failed to fetch');
-    return new Response(JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ foods: reply }) }] }));
-  };
-  try {
-    state.apiKey = 'test';
-    await tap('Add food');
-    check('with a key it estimates', text('.main') === 'Estimate' && document.querySelector('.main').disabled);
-    await type('.line', 0, '2 eggs, toast and a banana');
-    const answer = reply;
-    reply = null;
-    await tap('Estimate');
-    check('a failed estimate says why and keeps the words', text('.wrong') === 'No connection' && document.querySelector('.line').value.startsWith('2 eggs'));
-    reply = answer;
-    await tap('Estimate');
-    check('an estimate is shown before it is saved', text('h1') === 'Look right?' && text('.total') === 'Total325 cal16 g protein' && state.foods.length === 3, text('.total'));
-    await tapNth('.food', 1);
-    await number(0, '160');
-    await tap('Save');
-    await tapNth('.food', 2);
-    await tap('Remove');
-    check('each food in it can be changed or removed', text('.total') === 'Total300 cal15 g protein', text('.total'));
-    await tap('Save');
-    await reload();
-    check('it saves as one meal', state.foods.some((f) => f.name === '2 eggs and toast' && f.calories === 300 && f.protein === 15) && location.hash === '#food');
+// A phone with nothing saved. Open the app fresh, in a private window, then:
+//   (await import('/tests/walkthrough.js')).runFirst()
+export async function runFirst() {
+  const { results, check } = checks();
 
-    state.apiKey = 'test'; // reloading brought back the saved one
-    await tap('Add food');
-    slow = 700;
-    await type('.line', 0, 'soup');
-    document.querySelector('.main').click();
-    await goTo('today');
-    await wait(900);
-    check('a late answer does not pull you back', location.hash === '#today');
-    await goTo('food');
-    await tap('Add food');
-    check('but it waits for you', text('h1') === 'Look right?');
-    slow = 0;
-    await tap('Add food');
+  check('a new phone is asked for a plan', text('h1') === 'Welcome' && text('.main') === 'Make my own plan' && !document.querySelector('nav'));
+  await tap('Full gym');
+  await tap('Make my own plan');
+  check('its own plan starts empty', text('h1') === 'Exercises' && !document.querySelector('.row') && state.gym === 'full');
+  await tap('Add exercise');
+  const name = document.querySelector('.line');
+  name.value = 'Squats';
+  name.dispatchEvent(new Event('input', { bubbles: true }));
+  await tap('Barbell');
+  await tap('Legs');
+  await tap('Save');
+  await load();
+  check('a lift is added for both gyms, and kept', text('.list .name') === 'Squats' && state.exercises.length === 1 && state.exercises[0].gyms.length === 2);
+  await tap('Start lifting');
+  check('and is the first workout', text('h1.day') === 'Legs' && text('.today .row .name') === 'Squats');
 
-    const canvas = Object.assign(document.createElement('canvas'), { width: 2000, height: 1000 });
-    canvas.getContext('2d').fillRect(0, 0, 2000, 1000);
-    const photo = await new Promise((done) => canvas.toBlob(done, 'image/jpeg'));
-    const transfer = new DataTransfer();
-    transfer.items.add(new File([photo], 'plate.jpg', { type: 'image/jpeg' }));
-    const camera = document.querySelector('input[type=file]');
-    camera.files = transfer.files;
-    camera.dispatchEvent(new Event('change'));
-    await wait(800);
-    const sent = await createImageBitmap(new Blob([Uint8Array.from(atob(asked.at(-1)[0].source.data), (c) => c.charCodeAt(0))]));
-    check('a photo is made smaller and estimated', text('h1') === 'Look right?' && sent.width === 1280 && sent.height === 640, `${sent.width}x${sent.height}`);
-  } finally {
-    window.fetch = realFetch;
-    state.apiKey = null;
-  }
+  await tap('Start');
+  check('the first lift says what to enter', text('.first') === 'Pick a weight you can lift 6 times' && document.querySelector('.main').disabled);
+  await tapNth('.step.plus', 0);
+  check('and Done works once there is a weight', !document.querySelector('.main').disabled && Boolean(text('.first')));
+  await tap('Done');
+  check('the hint goes after the first set', state.sets.length === 1 && !document.querySelector('.first'));
+  await choosePlan(false, 'full');
+  check('the ready-made plan works at both gyms', exercisesFor('push').length === 6 && exercisesFor('pull').length === 4 && exercisesFor('legs').length === 1);
+  await goTo('exercise/dead-hangs');
+  check('a timed exercise asks for the time', text('.first') === 'Enter how long you held it' && document.querySelector('.main').disabled);
+
+  const database = await new Promise((done) => { const r = indexedDB.open('lifting-metrics'); r.onsuccess = () => done(r.result); });
+  const values = (mode, fn) => new Promise((done) => { const r = fn(database.transaction('values', mode).objectStore('values')); r.onsuccess = () => done(r.result); });
+  await values('readwrite', (store) => store.put('sk-old', 'apiKey'));
+  await load();
+  await saved();
+  check('an old Claude key is erased', (await values('readonly', (store) => store.getKey('apiKey'))) === undefined && state.sets.length === 1 && !('apiKey' in state));
+  database.close();
   return results;
 }

@@ -1,6 +1,6 @@
-// Hands the backup file to the phone and remembers when. Used by Settings and Today.
+// Hands the backup file to the phone and remembers when, and takes one back in.
 import { h } from './dom.js';
-import { makeBackup } from './backup.js';
+import { makeBackup, readBackup } from './backup.js';
 import { state, save, today } from './store.js';
 
 export async function backUp() {
@@ -26,4 +26,16 @@ async function exportBackup() {
   h('a', { href: url, download: name }).click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
   return true;
+}
+
+// A hidden file box to click(). Passes on what the backup holds, or null if it is not one.
+export function backupFile(onread) {
+  const box = h('input', {
+    type: 'file', accept: '.json,application/json', hidden: true,
+    onchange: async () => {
+      const text = await box.files[0]?.text();
+      if (text != null) onread(readBackup(text));
+    },
+  });
+  return box;
 }

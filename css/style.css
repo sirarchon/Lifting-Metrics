@@ -87,6 +87,18 @@ nav a {
 }
 nav a[aria-current] { color: var(--ink); text-decoration: underline var(--accent) 4px; text-underline-offset: 8px; }
 
+/* The first screen on a new phone */
+.welcome h1 { padding-top: 28px; }
+.welcome .top + h1 { padding-top: 4px; }
+.welcome p { font-size: 22px; padding: 12px 0; color: var(--quiet); }
+.welcome .row { min-height: 88px; font-size: 24px; border-top: 2px solid var(--press); }
+.welcome small { display: block; font-size: 18px; color: var(--quiet); padding-top: 4px; }
+.steps { list-style: none; padding: 8px 0 16px; counter-reset: step; }
+.steps li { counter-increment: step; display: grid; grid-template-columns: 44px 1fr; align-items: baseline; padding: 14px 0; font-size: 24px; }
+.steps li::before { content: counter(step); font-size: 34px; }
+.steps .text { min-height: 0; }
+.share { width: 22px; height: 26px; vertical-align: -3px; fill: none; stroke: currentColor; stroke-width: 2.5; }
+
 .notice { background: var(--ink); color: var(--back); padding: 14px var(--side); }
 .broken { padding: 80px var(--side); font-size: 28px; }
 
@@ -141,6 +153,7 @@ nav a[aria-current] { color: var(--ink); text-decoration: underline var(--accent
 .number::placeholder { color: var(--faint); }
 .number:focus { outline: none; box-shadow: inset 0 -5px var(--accent); }
 .unit { display: block; color: var(--quiet); }
+.first { padding: 0 var(--side); text-align: center; font-size: 22px; text-wrap: balance; }
 .choices { display: flex; justify-content: center; gap: 32px; }
 .choices button { min-height: 48px; font-size: 24px; color: var(--quiet); }
 .choices .on { color: var(--ink); text-decoration: underline var(--accent) 4px; text-underline-offset: 8px; }
@@ -276,7 +289,6 @@ textarea.line { font-family: inherit; font-weight: inherit; line-height: 1.35; b
 .far p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; padding-top: 8px; }
 .gain .up { display: inline-block; margin-right: 8px; }
 .aim { margin-left: auto; }
-.scale { padding: 10px var(--side) 0; color: var(--quiet); font-size: 18px; }
 .plot { flex: 1; min-height: 0; display: flex; align-items: center; }
 .plot svg { width: 100%; max-height: 100%; touch-action: pan-y; }
 .plot svg:focus-visible { outline-offset: -4px; }
@@ -305,13 +317,8 @@ textarea.line { font-family: inherit; font-weight: inherit; line-height: 1.35; b
 .food { min-height: 68px; padding: 8px 0; }
 .food .name { min-width: 0; overflow-wrap: anywhere; }
 .food .value { color: var(--ink); font-size: 24px; }
-.food small, .total small { display: block; font-size: 18px; color: var(--quiet); }
+.food small { display: block; font-size: 18px; color: var(--quiet); }
 .hint + ul { padding-top: 8px; }
 .adding .scroll { padding-top: 14px; }
 .adding textarea.line { field-sizing: content; }
 .adding h2 { margin-top: 24px; }
-.ways { display: flex; flex-wrap: wrap; gap: 0 28px; }
-.text:disabled { color: var(--quiet); text-decoration: none; }
-.wrong { font-size: 22px; }
-.total { display: flex; justify-content: space-between; border-top: 3px solid var(--ink); margin-top: 12px; padding-top: 14px; font-size: 30px; }
-.total small { text-align: right; padding-top: 4px; }

@@ -9,7 +9,6 @@ const DAYS = ['push', 'pull', 'legs', 'any'];
 const RULES = ['strict', 'loose', 'timed'];
 const EQUIPMENT = ['dumbbell', 'barbell', 'machine', 'body'];
 
-// The Claude API key is left out on purpose: backup files get emailed and synced.
 export function makeBackup(state, now) {
   const { gym, gyms, exercises, sets, active, jumps, restSeconds, foods, targets } = state;
   return JSON.stringify({ app: APP, version: 1, savedAt: now.toISOString(), gym, gyms, exercises, sets, active, jumps, restSeconds, foods, targets });
