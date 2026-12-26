@@ -30,6 +30,6 @@ describe('lifts to pick from', () => {
 
   test('the ready-made plan comes from the same list', () => {
     assert.equal(EXERCISES.length, 12);
-    assert.ok(EXERCISES.every((e) => every.includes(e) && e.id === idFor(e.name)));
+    assert.ok(EXERCISES.every((e) => e.id === idFor(e.name) && (e.day === 'any' || every.includes(e))));
   });
 });

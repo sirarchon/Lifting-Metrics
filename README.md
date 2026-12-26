@@ -23,7 +23,7 @@ Workouts and food live only on the phone, so export a backup from Settings now a
 
 The first screen offers the ready-made plan, making your own, or a backup to import. It shows until one is picked.
 
-Making your own goes through push, pull, legs and every day, with 66 lifts to tick, grouped by muscle. Machines are left out when lifting at home. A day with nothing ticked is left out of the cycle. The lifts are in `LIFTS` in `js/defaults.js`, and the ready-made plan is picked from the same list.
+Making your own goes through push, pull and legs, with 61 lifts to tick, grouped by muscle. Machines are left out when lifting at home. A day with nothing ticked is left out of the cycle. The lifts are in `LIFTS` in `js/defaults.js`, and the ready-made plan is picked from the same list, plus dead hangs every day.
 
 ## How the rules read the design doc
 

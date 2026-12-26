@@ -19,7 +19,6 @@ export const idFor = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').re
 const MACHINE = { equipment: 'machine', gyms: ['full'] };
 const BARBELL = { equipment: 'barbell' };
 const BODY = { equipment: 'body', gyms: ['home', 'full'] };
-const TIMED = { ...BODY, rule: 'timed' };
 const LOOSE = { rule: 'loose' };
 const MORE_REPS = { low: 10, high: 15 };
 const FEWER_REPS = { low: 5, high: 8 };
@@ -109,18 +108,9 @@ export const LIFTS = {
       ['Seated calf raises', MACHINE, MORE_REPS],
       ['Dumbbell calf raises', MORE_REPS],
     ],
-  }),
-  any: onDay('any', {
     Abs: [
-      ['Planks', TIMED],
-      ['Side planks', TIMED],
-      ['Hanging knee raises', BODY],
       ['Leg raises', BODY],
-      ['Crunches', BODY, MORE_REPS],
-      ['Cable crunches', MACHINE, MORE_REPS],
-    ],
-    Grip: [
-      ['Dead hangs', TIMED],
+      ['Hanging knee raises', BODY],
     ],
   }),
 };
@@ -134,8 +124,10 @@ export const liftsAt = (gym, day) => Object.fromEntries(Object.entries(LIFTS[day
 
 const every = Object.values(LIFTS).flatMap(Object.values).flat();
 export const EXERCISES = [
-  'incline-dumbbell-press', 'lying-flies', 'front-raises', 'lateral-raises', 'shoulder-press', 'overhead-tricep-extension',
-  'bicep-curls', 'hammer-curls', 'reverse-curls', 'one-arm-rows',
-  'leg-press',
-  'dead-hangs',
-].map((id) => every.find((e) => e.id === id));
+  ...[
+    'incline-dumbbell-press', 'lying-flies', 'front-raises', 'lateral-raises', 'shoulder-press', 'overhead-tricep-extension',
+    'bicep-curls', 'hammer-curls', 'reverse-curls', 'one-arm-rows',
+    'leg-press',
+  ].map((id) => every.find((e) => e.id === id)),
+  newExercise({ id: 'dead-hangs', name: 'Dead hangs', day: 'any', ...BODY, rule: 'timed' }),
+];

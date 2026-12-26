@@ -6,10 +6,6 @@ import { choosePlan } from '../store.js';
 
 const DAYS = Object.keys(LIFTS);
 export const firstStep = (gym) => `plan/${gym}/${DAYS[0]}`;
-const HINTS = {
-  [DAYS[0]]: 'Pick the lifts you do. You can add others later in Settings.',
-  any: 'Short extras for any day. They are not part of a workout.',
-};
 
 const picked = new Set(); // ids, kept while going back and forth
 let begun = false;
@@ -45,7 +41,7 @@ export function planScreen(render, gym, day) {
         button.setAttribute('aria-pressed', String(picked.has(e.id)));
         showMain();
       },
-    }, h('span', { class: 'name' }, e.name, h('small', null, e.rule === 'timed' ? 'Timed' : EQUIPMENT_NAMES[e.equipment])), h('span', { class: 'box' }));
+    }, h('span', { class: 'name' }, e.name, h('small', null, EQUIPMENT_NAMES[e.equipment])), h('span', { class: 'box' }));
     return h('li', null, button);
   };
 
@@ -55,7 +51,7 @@ export function planScreen(render, gym, day) {
       h('span', null, `${step + 1} of ${DAYS.length}`)),
     h('h1', null, DAY_NAMES[day]),
     h('div', { class: 'scroll' },
-      HINTS[day] && h('p', { class: 'hint' }, HINTS[day]),
+      step === 0 && h('p', { class: 'hint' }, 'Pick the lifts you do. You can add others later in Settings.'),
       Object.entries(liftsAt(gym, day)).map(([muscle, lifts]) => lifts.length > 0 &&
         [h('h2', null, muscle), h('ul', { class: 'list' }, lifts.map(lift))])),
     main);

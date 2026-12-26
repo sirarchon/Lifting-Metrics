@@ -380,23 +380,20 @@ export async function runFirst() {
   await pickLift('Chest press');
   await tap('Next: Pull');
   await tap('Next: Legs');
-  await tap('Next: Every day');
   const none = text('.main');
-  await pickLift('Planks');
-  check('with nothing picked it offers to add lifts by hand', none === 'Add my own lifts' && text('.main') === 'Start lifting' && !state.exercises.some((e) => e.id === 'planks'));
-  await tap('Legs');
   await pickLift('Calf raises');
+  check('with nothing picked it offers to add lifts by hand', none === 'Add my own lifts' && text('.main') === 'Start lifting' && !state.exercises.some((e) => e.id === 'calf-raises'));
   await tap('Pull');
   await tap('Push');
   await pickLift('Bench press');
   await tap('Next: Pull');
   await tap('Next: Legs');
-  await tap('Next: Every day');
+  await pickLift('Leg raises');
   await tap('Start lifting');
   Object.assign(state, { exercises: [] });
   await load();
-  check('the picked lifts are the plan, and it is kept', text('h1.day') === 'Push' && [...document.querySelectorAll('.today .row .name')].map((n) => n.textContent).join() === 'Bench press,Planks' &&
-    state.gym === 'full' && JSON.stringify(state.exercises.map((e) => [e.id, e.gyms.join('+'), e.low, e.high])) === JSON.stringify([['bench-press', 'home+full', 6, 10], ['calf-raises', 'full', 10, 15], ['planks', 'home+full', 6, 10]]));
+  check('the picked lifts are the plan, and it is kept', text('h1.day') === 'Push' && [...document.querySelectorAll('.today .row .name')].map((n) => n.textContent).join() === 'Bench press' &&
+    state.gym === 'full' && JSON.stringify(state.exercises.map((e) => [e.id, e.gyms.join('+'), e.low, e.high])) === JSON.stringify([['bench-press', 'home+full', 6, 10], ['calf-raises', 'full', 10, 15], ['leg-raises', 'home+full', 6, 10]]));
 
   await choosePlan('full', []);
   await goTo('setup/exercises');
